@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Fraud Analysis Result</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="card result-card">
+
+        <!-- ========================= -->
+        <!-- RESULT HEADER -->
+        <!-- ========================= -->
+
+        {% if risk_class == "high" %}
+            {% set status_class = "danger-text" %}
+            {% set icon_class = "danger-icon" %}
+            {% set status_icon = "⚠" %}
+
+        {% elif risk_class == "medium" %}
+            {% set status_class = "warning-text" %}
+            {% set icon_class = "warning-icon" %}
+            {% set status_icon = "!" %}
+
+        {% else %}
+            {% set status_class = "safe-text" %}
+            {% set icon_class = "safe-icon" %}
+            {% set status_icon = "✓" %}
+        {% endif %}
+
+
+        <div class="result-header">
+
+            <div class="status-icon {{ icon_class }}">
+                {{ status_icon }}
+            </div>
+
+            <h1 class="{{ status_class }}">
+                {{ result }}
+            </h1>
+
+            <p class="subtitle">
+                AI Ensemble Fraud Analysis Report
+            </p>
+
+        </div>
+
+
+        <!-- ========================= -->
+        <!-- RISK METER -->
+        <!-- ========================= -->
+
+        <div class="risk-section">
+
+            <div class="risk-title">
+
+                <span>
+                    Overall Risk Score
+                </span>
+
+                <strong>
+                    {{ fraud_score }}%
+                </strong>
+
+            </div>
+
+
+            <div class="risk-bar">
+
+                <div
+                    class="risk-fill {{ risk_class }}"
+                    data-score="{{ fraud_score }}">
+                </div>
+
+            </div>
+
+
+            <div class="risk-labels">
+
+                <span>Low</span>
+                <span>Medium</span>
+                <span>High</span>
+
+            </div>
+
+
+            <div class="risk-level">
+
+                Risk Level:
+
+                <strong>
+                    {{ risk_level }}
+                </strong>
+
+            </div>
+
+        </div>
+
+
+        <!-- ========================= -->
+        <!-- MAIN SCORE CARDS -->
+        <!-- ========================= -->
+
+        <div class="result-box">
+
+            <div class="result-item">
+
+                <h2>
+                    Fraud Score
+                </h2>
+
+                <h3>
+                    {{ fraud_score }}%
+                </h3>
+
+            </div>
+
+
+            <div class="result-item">
+
+                <h2>
+                    Ensemble Confidence
+                </h2>
+
+                <h3>
+                    {{ confidence }}%
+                </h3>
+
+            </div>
+
+        </div>
+
+
+        <!-- ========================= -->
+        <!-- MODEL ANALYSIS -->
+        <!-- ========================= -->
+
+        <div class="section-title">
+
+            <h2>
+                🤖 Model Analysis
+            </h2>
+
+            <p>
+                Individual model fraud probabilities
+            </p>
+
+        </div>
+
+
+        <div class="models">
+
+
+            <!-- RANDOM FOREST -->
+
+            <div class="model-card compact">
+
+                <h3>
+                    🌲 Random Forest
+                </h3>
+
+                <p>
+                    {{ rf }}%
+                </p>
+
+
+                {% if rf_vote == "Fraud" %}
+
+                    <span class="model-vote vote-fraud">
+                        Fraud
+                    </span>
+
+                {% else %}
+
+                    <span class="model-vote vote-normal">
+                        Normal
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+
+            <!-- GRADIENT BOOST -->
+
+            <div class="model-card compact">
+
+                <h3>
+                    ⚡ Gradient Boost
+                </h3>
+
+                <p>
+                    {{ gb }}%
+                </p>
+
+
+                {% if gb_vote == "Fraud" %}
+
+                    <span class="model-vote vote-fraud">
+                        Fraud
+                    </span>
+
+                {% else %}
+
+                    <span class="model-vote vote-normal">
+                        Normal
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+
+            <!-- XGBOOST -->
+
+            <div class="model-card compact">
+
+                <h3>
+                    🚀 XGBoost
+                </h3>
+
+                <p>
+                    {{ xgb }}%
+                </p>
+
+
+                {% if xgb_vote == "Fraud" %}
+
+                    <span class="model-vote vote-fraud">
+                        Fraud
+                    </span>
+
+                {% else %}
+
+                    <span class="model-vote vote-normal">
+                        Normal
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+
+        <!-- ========================= -->
+        <!-- AI REASONING -->
+        <!-- ========================= -->
+
+        <div class="reasoning-section">
+
+            <div class="section-title">
+
+                <h2>
+                    🧠 Why did the system make this decision?
+                </h2>
+
+                <p>
+                    Key factors considered by the fraud detection system
+                </p>
+
+            </div>
+
+
+            <div class="reason-list">
+
+                {% for reason in reasons %}
+
+                    <div class="reason-item">
+
+                        <span class="reason-dot">
+                            •
+                        </span>
+
+                        <span>
+                            {{ reason }}
+                        </span>
+
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+
+        <!-- ========================= -->
+        <!-- RECOMMENDATION -->
+        <!-- ========================= -->
+
+        {% if risk_class == "high" %}
+
+            {% set recommendation_class = "recommendation-high" %}
+            {% set recommendation_icon = "🚫" %}
+
+        {% elif risk_class == "medium" %}
+
+            {% set recommendation_class = "recommendation-medium" %}
+            {% set recommendation_icon = "🔍" %}
+
+        {% else %}
+
+            {% set recommendation_class = "recommendation-low" %}
+            {% set recommendation_icon = "✓" %}
+
+        {% endif %}
+
+
+        <div class="recommendation {{ recommendation_class }}">
+
+            <div class="recommendation-icon">
+                {{ recommendation_icon }}
+            </div>
+
+
+            <div>
+
+                <h3>
+                    Recommended Action
+                </h3>
+
+                <p>
+                    {{ recommendation }}
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <!-- ========================= -->
+        <!-- BACK BUTTON -->
+        <!-- ========================= -->
+
+        <a
+            href="/"
+            class="back-button">
+            ← Analyze Another Transaction
+        </a>
+
+
+        <!-- ========================= -->
+        <!-- FOOTER -->
+        <!-- ========================= -->
+
+        <div class="footer-note">
+
+            Powered by Random Forest •
+            Gradient Boosting •
+            XGBoost •
+            Isolation Forest
+
+        </div>
+
+
+    </div>
+
+</div>
+
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+
+</html>
