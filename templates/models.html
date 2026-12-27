@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Model Intelligence — FraudGuard AI{% endblock %}
+{% block page_title %}Model Intelligence &amp; Monitoring{% endblock %}
+{% block page_subtitle %}Evaluation metrics, 5-set feature ablation, external benchmark caveats, and data drift comparison{% endblock %}
+
+{% block content %}
+{% if report %}
+<section class="panel alert-info-box">
+    <strong>Simulated Data &amp; Prevalence Disclosure</strong>
+    <p>
+        PaySim is <strong>simulated mobile-money data</strong> — not actual bank transaction logs. The 5,000-row sample uses an enriched <strong>5.00% fraud share</strong> (250 fraud / 4,750 legitimate) vs PaySim's original 0.1291%.
+        Model probabilities should <strong>not</strong> be interpreted as calibrated real-world bank fraud probabilities.
+    </p>
+    <p class="helper-note">
+        <strong>Selected Model:</strong> {{ report.selected_model }} (threshold = {{ report.selected_threshold }}) ·
+        <strong>Ensemble Decision:</strong> {{ report.ensemble_rationale }}
+    </p>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Supervised Model Comparison (Held-Out Test Set: {{ report.dataset.split_sizes.test }} rows)</h2>
+        <span class="tag">Bundle: {{ report.bundle_size_kb }} KB</span>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Model</th>
+                    <th>CV PR-AUC</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1</th>
+                    <th>ROC-AUC</th>
+                    <th>PR-AUC</th>
+                    <th>FPR</th>
+                    <th>Brier</th>
+                    <th>Calibrated</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, data in report.models.items() %}
+                {% set tm = data.test_metrics %}
+                <tr class="{% if name == report.selected_model %}row-highlight{% endif %}">
+                    <td><strong>{{ name }}</strong> {% if name == report.selected_model %}<span class="badge badge-low">Selected</span>{% endif %}</td>
+                    <td class="mono">{% if data.cv_pr_auc_mean is not none %}{{ "%.4f"|format(data.cv_pr_auc_mean) }} ± {{ "%.4f"|format(data.cv_pr_auc_std) }}{% else %}—{% endif %}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.precision) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.recall) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.f1) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.roc_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.pr_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.fpr) }}</td>
+                    <td class="mono">{{ "%.5f"|format(tm.brier_score) }}</td>
+                    <td>{{ "Yes" if data.calibrated else "No" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Data Drift Monitor (Feature Distribution Only)</h2>
+        <span class="tag">Distinct from concept drift &amp; model decay</span>
+    </div>
+    {% if drift_rows %}
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr><th>Feature</th><th>Training Reference (5K)</th><th>Current Replay ({{ replay_state.processed }} rows)</th><th>Delta</th></tr>
+            </thead>
+            <tbody>
+                {% for d in drift_rows %}
+                <tr>
+                    <td>{{ d.feature }}</td>
+                    <td class="mono">{{ d.reference }}</td>
+                    <td class="mono">{{ d.replay }}</td>
+                    <td class="mono">{{ d.delta }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="muted">Start <a href="{{ url_for('monitoring') }}" class="link-inline">Live Monitoring</a> to compare incoming feature distributions against the PaySim 5K training reference.</p>
+    {% endif %}
+</section>
+
+{% if ablation %}
+<section class="panel">
+    <div class="panel-header">
+        <h2>5-Set Feature Ablation Study (PaySim 5K)</h2>
+        <span class="tag">Isolating balance-feature artifacts</span>
+    </div>
+    <img src="{{ url_for('report_image', filename='ablation_comparison.png') }}" alt="Feature ablation chart" class="report-img" style="margin-bottom:16px;">
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Feature Set</th>
+                    <th>Cols</th>
+                    <th>LR PR-AUC</th>
+                    <th>LR F1</th>
+                    <th>RF PR-AUC</th>
+                    <th>RF F1</th>
+                    <th>XGB PR-AUC</th>
+                    <th>XGB F1</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for exp in ablation.experiments %}
+                <tr>
+                    <td><strong>{{ exp.label }}</strong><div class="small-text">{{ exp.description }}</div></td>
+                    <td class="mono">{{ exp.feature_count }}</td>
+                    <td class="mono">{{ "%.4f"|format(exp.models['Logistic Regression'].test_metrics.pr_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(exp.models['Logistic Regression'].test_metrics.f1) }}</td>
+                    <td class="mono">{{ "%.4f"|format(exp.models['Random Forest'].test_metrics.pr_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(exp.models['Random Forest'].test_metrics.f1) }}</td>
+                    <td class="mono">{{ "%.4f"|format(exp.models['XGBoost'].test_metrics.pr_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(exp.models['XGBoost'].test_metrics.f1) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Isolation Forest (Unsupervised Anomaly Detection)</h2>
+        <span class="tag">Fit on legitimate train rows only</span>
+    </div>
+    {% set it = report.isolation_forest.test_metrics %}
+    <div class="mini-metrics">
+        <div><span>Val ROC-AUC</span><strong>{{ "%.4f"|format(report.isolation_forest.val_metrics.roc_auc) }}</strong></div>
+        <div><span>Val PR-AUC</span><strong>{{ "%.4f"|format(report.isolation_forest.val_metrics.pr_auc) }}</strong></div>
+        <div><span>Test ROC-AUC</span><strong>{{ "%.4f"|format(it.roc_auc) }}</strong></div>
+        <div><span>Test PR-AUC</span><strong>{{ "%.4f"|format(it.pr_auc) }}</strong></div>
+        <div><span>Test Recall (p95)</span><strong>{{ "%.4f"|format(it.recall) }}</strong></div>
+        <div><span>Test FPR (p95)</span><strong>{{ "%.4f"|format(it.fpr) }}</strong></div>
+    </div>
+</section>
+
+<section class="grid-2">
+    <div class="panel">
+        <div class="panel-header"><h2>Model Comparison</h2></div>
+        <img src="{{ url_for('report_image', filename='model_comparison.png') }}" alt="Model comparison chart" class="report-img">
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>ROC &amp; Precision-Recall Curves</h2></div>
+        <img src="{{ url_for('report_image', filename='roc_pr_curves.png') }}" alt="ROC and PR curves" class="report-img">
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>Confusion Matrices</h2></div>
+        <img src="{{ url_for('report_image', filename='confusion_matrices.png') }}" alt="Confusion matrices" class="report-img">
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>Feature Importances</h2></div>
+        <img src="{{ url_for('report_image', filename='feature_importance.png') }}" alt="Feature importances" class="report-img">
+    </div>
+</section>
+
+{% if benchmarks %}
+{% set bb = benchmarks.benchmark_b_paysim_ablated %}
+{% set bc = benchmarks.benchmark_c_third_party_upi %}
+<section class="panel" style="margin-top:20px;">
+    <div class="panel-header">
+        <h2>Experimental External Benchmark Comparison</h2>
+        <span class="badge badge-medium">Experimental Only</span>
+    </div>
+    <p class="helper-note" style="margin-bottom:12px;">
+        Compares PaySim Full, <strong>Pre-Settlement Feature Ablation</strong>, and the audited third-party 2,666-row CSV (suspected US Sparkov subset — <em>not</em> genuine Indian UPI data).
+    </p>
+    <img src="{{ url_for('report_image', filename='benchmark_comparison.png') }}" alt="Benchmark comparison chart" class="report-img" style="margin-bottom:14px;">
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr><th>Benchmark / Model</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th><th>PR-AUC</th><th>FPR</th></tr>
+            </thead>
+            <tbody>
+                {% for name, data in bc.models.items() %}
+                {% set tm = data.test_metrics %}
+                <tr>
+                    <td><strong>3rd-Party 2.67K · {{ name }}</strong></td>
+                    <td class="mono">{{ "%.4f"|format(tm.precision) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.recall) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.f1) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.roc_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.pr_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.fpr) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% else %}
+<section class="panel"><p class="muted">No evaluation metrics found. Run <code>python train_model.py</code> first.</p></section>
+{% endif %}
+{% endblock %}

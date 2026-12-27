@@ -1,0 +1,198 @@
+{
+  "version": "2.0.0",
+  "generated_at_utc": "2026-12-27T15:12:37.929663+00:00",
+  "dataset": {
+    "source": "PaySim1 (simulated mobile-money transactions)",
+    "sample_path": "data\\paysim_5k.csv",
+    "total_rows": 5000,
+    "fraud_rows": 250,
+    "legitimate_rows": 4750,
+    "fraud_rate": 0.05,
+    "split_sizes": {
+      "train": 3500,
+      "val": 750,
+      "test": 750
+    },
+    "excluded_features": {
+      "isFlaggedFraud": "Excluded to avoid mirroring a naive hardcoded rule.",
+      "nameOrig": "High-cardinality synthetic account identifier.",
+      "nameDest": "High-cardinality synthetic account identifier."
+    },
+    "type_distribution": {
+      "CASH_IN": {
+        "total": 1046,
+        "fraud": 0,
+        "legit": 1046
+      },
+      "CASH_OUT": {
+        "total": 1795,
+        "fraud": 125,
+        "legit": 1670
+      },
+      "DEBIT": {
+        "total": 31,
+        "fraud": 0,
+        "legit": 31
+      },
+      "PAYMENT": {
+        "total": 1608,
+        "fraud": 0,
+        "legit": 1608
+      },
+      "TRANSFER": {
+        "total": 520,
+        "fraud": 125,
+        "legit": 395
+      }
+    }
+  },
+  "selected_model": "Random Forest",
+  "selected_threshold": 0.8181,
+  "ensemble_kept": false,
+  "ensemble_rationale": "Ensemble val PR-AUC (1.0000) did not beat Random Forest (1.0000); kept single best model.",
+  "models": {
+    "Logistic Regression": {
+      "cv_pr_auc_mean": 0.9829,
+      "cv_pr_auc_std": 0.0191,
+      "calibrated": true,
+      "val_brier_raw": 0.01677,
+      "val_brier_calibrated": 0.01017,
+      "val_metrics": {
+        "threshold": 0.2895,
+        "precision": 0.9706,
+        "recall": 0.8684,
+        "f1": 0.9167,
+        "roc_auc": 0.9973,
+        "pr_auc": 0.9666,
+        "fpr": 0.0014,
+        "brier_score": 0.01017,
+        "confusion_matrix": {
+          "tn": 711,
+          "fp": 1,
+          "fn": 5,
+          "tp": 33
+        }
+      },
+      "test_metrics": {
+        "threshold": 0.2895,
+        "precision": 1.0,
+        "recall": 0.8378,
+        "f1": 0.9118,
+        "roc_auc": 0.9977,
+        "pr_auc": 0.973,
+        "fpr": 0.0,
+        "brier_score": 0.0096,
+        "confusion_matrix": {
+          "tn": 713,
+          "fp": 0,
+          "fn": 6,
+          "tp": 31
+        }
+      }
+    },
+    "Random Forest": {
+      "cv_pr_auc_mean": 1.0,
+      "cv_pr_auc_std": 0.0,
+      "calibrated": true,
+      "val_brier_raw": 0.00031,
+      "val_brier_calibrated": 0.00011,
+      "val_metrics": {
+        "threshold": 0.8181,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "fpr": 0.0,
+        "brier_score": 0.00011,
+        "confusion_matrix": {
+          "tn": 712,
+          "fp": 0,
+          "fn": 0,
+          "tp": 38
+        }
+      },
+      "test_metrics": {
+        "threshold": 0.8181,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "fpr": 0.0,
+        "brier_score": 9e-05,
+        "confusion_matrix": {
+          "tn": 713,
+          "fp": 0,
+          "fn": 0,
+          "tp": 37
+        }
+      }
+    },
+    "XGBoost": {
+      "cv_pr_auc_mean": 0.9997,
+      "cv_pr_auc_std": 0.0006,
+      "calibrated": false,
+      "val_brier_raw": 0.0013,
+      "val_brier_calibrated": 0.00133,
+      "val_metrics": {
+        "threshold": 0.95,
+        "precision": 0.9744,
+        "recall": 1.0,
+        "f1": 0.987,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "fpr": 0.0014,
+        "brier_score": 0.0013,
+        "confusion_matrix": {
+          "tn": 711,
+          "fp": 1,
+          "fn": 0,
+          "tp": 38
+        }
+      },
+      "test_metrics": {
+        "threshold": 0.95,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "fpr": 0.0,
+        "brier_score": 0.0,
+        "confusion_matrix": {
+          "tn": 713,
+          "fp": 0,
+          "fn": 0,
+          "tp": 37
+        }
+      }
+    }
+  },
+  "isolation_forest": {
+    "fit_on": "legitimate training rows only",
+    "val_metrics": {
+      "roc_auc": 0.903,
+      "pr_auc": 0.4561
+    },
+    "test_metrics": {
+      "threshold": 0.4891,
+      "precision": 0.5625,
+      "recall": 0.4865,
+      "f1": 0.5217,
+      "roc_auc": 0.8867,
+      "pr_auc": 0.5417,
+      "fpr": 0.0196,
+      "brier_score": 0.05566,
+      "confusion_matrix": {
+        "tn": 699,
+        "fp": 14,
+        "fn": 19,
+        "tp": 18
+      }
+    },
+    "p95_anomaly_threshold": 0.0207
+  },
+  "bundle_path": "models\\fraud_bundle.joblib",
+  "bundle_size_kb": 1990.3
+}

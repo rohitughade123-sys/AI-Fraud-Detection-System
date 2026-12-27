@@ -1,0 +1,419 @@
+{
+  "generated_at_utc": "2026-12-27T15:50:26.955027+00:00",
+  "random_seed": 42,
+  "dataset": "PaySim 5K (simulated mobile-money transactions)",
+  "split_sizes": {
+    "train": 3500,
+    "val": 750,
+    "test": 750
+  },
+  "experiments": [
+    {
+      "id": "full",
+      "label": "Full Feature Set",
+      "description": "All raw PaySim fields plus balance-derived features.",
+      "feature_count": 17,
+      "features": [
+        "type",
+        "step",
+        "hour_of_day",
+        "amount",
+        "log_amount",
+        "oldbalanceOrg",
+        "newbalanceOrig",
+        "oldbalanceDest",
+        "newbalanceDest",
+        "orig_balance_diff",
+        "dest_balance_diff",
+        "orig_error",
+        "dest_error",
+        "amount_to_orig_balance",
+        "orig_emptied",
+        "dest_is_zero_before",
+        "dest_is_zero_after"
+      ],
+      "models": {
+        "Logistic Regression": {
+          "cv_pr_auc_mean": 0.9829,
+          "cv_pr_auc_std": 0.0191,
+          "test_metrics": {
+            "threshold": 0.8351,
+            "precision": 1.0,
+            "recall": 0.8378,
+            "f1": 0.9118,
+            "roc_auc": 0.998,
+            "pr_auc": 0.9756,
+            "fpr": 0.0,
+            "brier_score": 0.01591,
+            "confusion_matrix": {
+              "tn": 713,
+              "fp": 0,
+              "fn": 6,
+              "tp": 31
+            }
+          }
+        },
+        "Random Forest": {
+          "cv_pr_auc_mean": 1.0,
+          "cv_pr_auc_std": 0.0,
+          "test_metrics": {
+            "threshold": 0.7766,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "roc_auc": 1.0,
+            "pr_auc": 1.0,
+            "fpr": 0.0,
+            "brier_score": 0.00017,
+            "confusion_matrix": {
+              "tn": 713,
+              "fp": 0,
+              "fn": 0,
+              "tp": 37
+            }
+          }
+        },
+        "XGBoost": {
+          "cv_pr_auc_mean": 0.9997,
+          "cv_pr_auc_std": 0.0006,
+          "test_metrics": {
+            "threshold": 0.95,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "roc_auc": 1.0,
+            "pr_auc": 1.0,
+            "fpr": 0.0,
+            "brier_score": 0.0,
+            "confusion_matrix": {
+              "tn": 713,
+              "fp": 0,
+              "fn": 0,
+              "tp": 37
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "no_newbalance_orig",
+      "label": "No Sender Ending Balance",
+      "description": "Drops newbalanceOrig, orig_balance_diff, orig_error, and orig_emptied.",
+      "feature_count": 13,
+      "features": [
+        "type",
+        "step",
+        "hour_of_day",
+        "amount",
+        "log_amount",
+        "oldbalanceOrg",
+        "oldbalanceDest",
+        "newbalanceDest",
+        "dest_balance_diff",
+        "dest_error",
+        "amount_to_orig_balance",
+        "dest_is_zero_before",
+        "dest_is_zero_after"
+      ],
+      "models": {
+        "Logistic Regression": {
+          "cv_pr_auc_mean": 0.8262,
+          "cv_pr_auc_std": 0.0625,
+          "test_metrics": {
+            "threshold": 0.8298,
+            "precision": 0.8889,
+            "recall": 0.6486,
+            "f1": 0.75,
+            "roc_auc": 0.9727,
+            "pr_auc": 0.7983,
+            "fpr": 0.0042,
+            "brier_score": 0.04995,
+            "confusion_matrix": {
+              "tn": 710,
+              "fp": 3,
+              "fn": 13,
+              "tp": 24
+            }
+          }
+        },
+        "Random Forest": {
+          "cv_pr_auc_mean": 0.9992,
+          "cv_pr_auc_std": 0.0017,
+          "test_metrics": {
+            "threshold": 0.497,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "roc_auc": 1.0,
+            "pr_auc": 1.0,
+            "fpr": 0.0,
+            "brier_score": 0.00131,
+            "confusion_matrix": {
+              "tn": 713,
+              "fp": 0,
+              "fn": 0,
+              "tp": 37
+            }
+          }
+        },
+        "XGBoost": {
+          "cv_pr_auc_mean": 0.9979,
+          "cv_pr_auc_std": 0.0023,
+          "test_metrics": {
+            "threshold": 0.8215,
+            "precision": 1.0,
+            "recall": 0.973,
+            "f1": 0.9863,
+            "roc_auc": 1.0,
+            "pr_auc": 1.0,
+            "fpr": 0.0,
+            "brier_score": 0.00043,
+            "confusion_matrix": {
+              "tn": 713,
+              "fp": 0,
+              "fn": 1,
+              "tp": 36
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "no_newbalance_dest",
+      "label": "No Receiver Ending Balance",
+      "description": "Drops newbalanceDest, dest_balance_diff, dest_error, and dest_is_zero_after.",
+      "feature_count": 13,
+      "features": [
+        "type",
+        "step",
+        "hour_of_day",
+        "amount",
+        "log_amount",
+        "oldbalanceOrg",
+        "newbalanceOrig",
+        "oldbalanceDest",
+        "orig_balance_diff",
+        "orig_error",
+        "amount_to_orig_balance",
+        "orig_emptied",
+        "dest_is_zero_before"
+      ],
+      "models": {
+        "Logistic Regression": {
+          "cv_pr_auc_mean": 0.9759,
+          "cv_pr_auc_std": 0.0224,
+          "test_metrics": {
+            "threshold": 0.8319,
+            "precision": 0.9688,
+            "recall": 0.8378,
+            "f1": 0.8986,
+            "roc_auc": 0.9975,
+            "pr_auc": 0.9694,
+            "fpr": 0.0014,
+            "brier_score": 0.01904,
+            "confusion_matrix": {
+              "tn": 712,
+              "fp": 1,
+              "fn": 6,
+              "tp": 31
+            }
+          }
+        },
+        "Random Forest": {
+          "cv_pr_auc_mean": 1.0,
+          "cv_pr_auc_std": 0.0,
+          "test_metrics": {
+            "threshold": 0.7914,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "roc_auc": 1.0,
+            "pr_auc": 1.0,
+            "fpr": 0.0,
+            "brier_score": 9e-05,
+            "confusion_matrix": {
+              "tn": 713,
+              "fp": 0,
+              "fn": 0,
+              "tp": 37
+            }
+          }
+        },
+        "XGBoost": {
+          "cv_pr_auc_mean": 0.9998,
+          "cv_pr_auc_std": 0.0003,
+          "test_metrics": {
+            "threshold": 0.95,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "roc_auc": 1.0,
+            "pr_auc": 1.0,
+            "fpr": 0.0,
+            "brier_score": 0.0,
+            "confusion_matrix": {
+              "tn": 713,
+              "fp": 0,
+              "fn": 0,
+              "tp": 37
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pre_settlement_only",
+      "label": "Pre-Settlement Only",
+      "description": "Drops both newbalanceOrig and newbalanceDest and all derived diff/error features.",
+      "feature_count": 9,
+      "features": [
+        "type",
+        "step",
+        "hour_of_day",
+        "amount",
+        "log_amount",
+        "oldbalanceOrg",
+        "oldbalanceDest",
+        "amount_to_orig_balance",
+        "dest_is_zero_before"
+      ],
+      "models": {
+        "Logistic Regression": {
+          "cv_pr_auc_mean": 0.6997,
+          "cv_pr_auc_std": 0.0347,
+          "test_metrics": {
+            "threshold": 0.9158,
+            "precision": 0.7083,
+            "recall": 0.4595,
+            "f1": 0.5574,
+            "roc_auc": 0.953,
+            "pr_auc": 0.6451,
+            "fpr": 0.0098,
+            "brier_score": 0.07581,
+            "confusion_matrix": {
+              "tn": 706,
+              "fp": 7,
+              "fn": 20,
+              "tp": 17
+            }
+          }
+        },
+        "Random Forest": {
+          "cv_pr_auc_mean": 0.9993,
+          "cv_pr_auc_std": 0.0013,
+          "test_metrics": {
+            "threshold": 0.527,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "roc_auc": 1.0,
+            "pr_auc": 1.0,
+            "fpr": 0.0,
+            "brier_score": 0.00126,
+            "confusion_matrix": {
+              "tn": 713,
+              "fp": 0,
+              "fn": 0,
+              "tp": 37
+            }
+          }
+        },
+        "XGBoost": {
+          "cv_pr_auc_mean": 0.9981,
+          "cv_pr_auc_std": 0.0022,
+          "test_metrics": {
+            "threshold": 0.7901,
+            "precision": 1.0,
+            "recall": 0.973,
+            "f1": 0.9863,
+            "roc_auc": 1.0,
+            "pr_auc": 0.9993,
+            "fpr": 0.0,
+            "brier_score": 0.00165,
+            "confusion_matrix": {
+              "tn": 713,
+              "fp": 0,
+              "fn": 1,
+              "tp": 36
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "minimal_no_balances",
+      "label": "No Balance Features",
+      "description": "Type, simulation time, and transaction amount only (zero balance leakage).",
+      "feature_count": 5,
+      "features": [
+        "type",
+        "step",
+        "hour_of_day",
+        "amount",
+        "log_amount"
+      ],
+      "models": {
+        "Logistic Regression": {
+          "cv_pr_auc_mean": 0.5068,
+          "cv_pr_auc_std": 0.052,
+          "test_metrics": {
+            "threshold": 0.8173,
+            "precision": 0.4595,
+            "recall": 0.4595,
+            "f1": 0.4595,
+            "roc_auc": 0.9193,
+            "pr_auc": 0.5111,
+            "fpr": 0.0281,
+            "brier_score": 0.10071,
+            "confusion_matrix": {
+              "tn": 693,
+              "fp": 20,
+              "fn": 20,
+              "tp": 17
+            }
+          }
+        },
+        "Random Forest": {
+          "cv_pr_auc_mean": 0.7505,
+          "cv_pr_auc_std": 0.0719,
+          "test_metrics": {
+            "threshold": 0.473,
+            "precision": 0.7586,
+            "recall": 0.5946,
+            "f1": 0.6667,
+            "roc_auc": 0.9552,
+            "pr_auc": 0.7288,
+            "fpr": 0.0098,
+            "brier_score": 0.02411,
+            "confusion_matrix": {
+              "tn": 706,
+              "fp": 7,
+              "fn": 15,
+              "tp": 22
+            }
+          }
+        },
+        "XGBoost": {
+          "cv_pr_auc_mean": 0.7621,
+          "cv_pr_auc_std": 0.0608,
+          "test_metrics": {
+            "threshold": 0.7455,
+            "precision": 0.6571,
+            "recall": 0.6216,
+            "f1": 0.6389,
+            "roc_auc": 0.9563,
+            "pr_auc": 0.7313,
+            "fpr": 0.0168,
+            "brier_score": 0.03381,
+            "confusion_matrix": {
+              "tn": 701,
+              "fp": 12,
+              "fn": 14,
+              "tp": 23
+            }
+          }
+        }
+      }
+    }
+  ]
+}

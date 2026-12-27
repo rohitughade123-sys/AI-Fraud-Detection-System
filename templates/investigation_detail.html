@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Investigation {{ tx_id }} — FraudGuard AI{% endblock %}
+{% block page_title %}Transaction Investigation: {{ tx_id }}{% endblock %}
+{% block page_subtitle %}Source: {{ source }} · {% if case %}Case: {{ case.id }} ({{ case.status_label }}){% else %}No case opened yet{% endif %}{% endblock %}
+
+{% block content %}
+<section class="panel result-banner banner-{{ result.risk_class }}">
+    <div class="banner-left">
+        <span class="badge badge-{{ result.risk_class }}">{{ result.risk_level }}</span>
+        <h2 class="result-headline">{{ result.prediction_label }}</h2>
+        <p>{{ result.recommendation }}</p>
+    </div>
+    <div class="banner-right">
+        <div class="big-score">{{ "%.2f%%"|format(result.fraud_probability_pct) }}</div>
+        <div class="big-score-label">Model Fraud Probability</div>
+    </div>
+</section>
+
+<section class="grid-2">
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Transaction &amp; Balance Details</h2>
+            <span class="type-pill">{{ result.input.type }}</span>
+        </div>
+        <div class="mini-metrics">
+            <div><span>Simulation Step</span><strong>{{ result.input.step }}</strong></div>
+            <div><span>Amount</span><strong>{{ "{:,.2f}".format(result.input.amount) }}</strong></div>
+            <div><span>Sender Start</span><strong>{{ "{:,.2f}".format(result.input.oldbalanceOrg) }}</strong></div>
+            <div><span>Sender End</span><strong>{{ "{:,.2f}".format(result.input.newbalanceOrig) }}</strong></div>
+            <div><span>Receiver Start</span><strong>{{ "{:,.2f}".format(result.input.oldbalanceDest) }}</strong></div>
+            <div><span>Receiver End</span><strong>{{ "{:,.2f}".format(result.input.newbalanceDest) }}</strong></div>
+            <div><span>Anomaly Percentile</span><strong>{{ "%.1f"|format(result.anomaly_percentile) }}th</strong></div>
+            <div><span>Threshold</span><strong>{{ result.threshold }}</strong></div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Case Management (SQLite)</h2>
+            {% if case %}<span class="status-pill status-{{ case.status }}">{{ case.status_label }}</span>{% endif %}
+        </div>
+        {% if case %}
+        <form action="{{ url_for('update_case_status', case_id=case.id) }}" method="POST" class="stack-form">
+            <label for="status">Update Status</label>
+            <div class="filter-bar">
+                <select name="status" id="status">
+                    {% for s in statuses %}
+                    <option value="{{ s }}" {% if case.status == s %}selected{% endif %}>{{ status_labels[s] }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm">Save Status</button>
+            </div>
+            <input type="text" name="note" placeholder="Optional disposition reason...">
+        </form>
+        <form action="{{ url_for('add_case_note', case_id=case.id) }}" method="POST" class="stack-form" style="margin-top:14px;">
+            <label for="noteBox">Add Analyst Note</label>
+            <div class="filter-bar">
+                <input type="text" name="note" id="noteBox" placeholder="Record investigation finding..." required>
+                <button type="submit" class="btn btn-secondary btn-sm">Add Note</button>
+            </div>
+        </form>
+        {% else %}
+        <p class="helper-note" style="margin-bottom:12px;">Open a persistent SQLite investigation case to track status, analyst notes, and audit history for this transaction.</p>
+        <form action="{{ url_for('create_case') }}" method="POST" class="stack-form">
+            <input type="hidden" name="tx_id" value="{{ tx_id }}">
+            <input type="text" name="note" placeholder="Initial analyst note (optional)">
+            <button type="submit" class="btn btn-primary">Create Investigation Case</button>
+        </form>
+        {% endif %}
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Explainable AI — SHAP Feature Contributions</h2>
+        <span class="tag">{{ result.explanation.method }}</span>
+    </div>
+    {% if result.explanation.contributions %}
+    <p class="helper-note">{{ result.explanation.note }}</p>
+    {% set max_abs = (result.explanation.contributions | map(attribute='contribution') | map('abs') | max) or 1 %}
+    <div class="shap-list">
+        {% for item in result.explanation.contributions %}
+        {% set pct = ((item.contribution | abs) / max_abs) * 100 %}
+        <div class="shap-row">
+            <div class="shap-label">{{ item.label }}</div>
+            <div class="shap-bar-area">
+                <div class="shap-half shap-left">
+                    {% if item.direction == 'decreases_risk' %}
+                    <div class="shap-bar bar-down" data-width="{{ pct }}"></div>
+                    {% endif %}
+                </div>
+                <div class="shap-axis"></div>
+                <div class="shap-half shap-right">
+                    {% if item.direction == 'increases_risk' %}
+                    <div class="shap-bar bar-up" data-width="{{ pct }}"></div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="shap-val mono {% if item.direction == 'increases_risk' %}accent-red{% else %}accent-green{% endif %}">
+                {{ "%+.4f"|format(item.contribution) }}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <div class="shap-legend">
+        <span class="legend-down">◀ Decreases Fraud Risk</span>
+        <span class="legend-up">Increases Fraud Risk ▶</span>
+    </div>
+    {% else %}
+    <p class="muted">{{ result.explanation.note }}</p>
+    {% endif %}
+</section>
+
+{% if actual_label is not none %}
+<section class="panel">
+    <div class="panel-header">
+        <h2>Post-Prediction Ground-Truth Evaluation</h2>
+        <span class="tag">Isolated from Model Input</span>
+    </div>
+    <p>
+        Actual PaySim Label: <strong>{% if actual_label == 1 %}FRAUD (1){% else %}LEGITIMATE (0){% endif %}</strong> ·
+        Model Prediction: <strong>{% if result.is_fraud_pred == 1 %}FRAUD (1){% else %}LEGITIMATE (0){% endif %}</strong> ·
+        {% if actual_label == result.is_fraud_pred %}
+        <span class="badge badge-low">Match</span>
+        {% else %}
+        <span class="badge badge-high">Mismatch</span>
+        {% endif %}
+    </p>
+</section>
+{% endif %}
+
+{% if case and case.events %}
+<section class="panel">
+    <div class="panel-header"><h2>Case Audit Timeline</h2></div>
+    <ul class="timeline">
+        {% for ev in case.events %}
+        <li>
+            <span class="mono small-text">{{ ev.created_at }}</span>
+            <span class="type-pill">{{ ev.event_type }}</span>
+            <span>{{ ev.detail }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+<div class="btn-row">
+    <a href="{{ url_for('investigations') }}" class="btn btn-secondary">← Back to Fraud Investigations</a>
+    <a href="{{ url_for('monitoring') }}" class="btn btn-secondary">Open Live Monitoring</a>
+</div>
+{% endblock %}

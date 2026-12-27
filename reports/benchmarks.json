@@ -1,0 +1,198 @@
+{
+  "generated_at_utc": "2026-12-27T15:34:50.804128+00:00",
+  "random_seed": 42,
+  "benchmark_b_paysim_ablated": {
+    "title": "PaySim 5K \u2014 Pre-Settlement Feature Ablation",
+    "purpose": "Measure realistic fraud detection performance after removing post-settlement balances (newbalanceOrig, newbalanceDest) and all derived error/diff features that expose PaySim simulator artifacts.",
+    "total_rows": 5000,
+    "fraud_rows": 250,
+    "fraud_rate": 0.05,
+    "features_used": [
+      "type",
+      "step",
+      "hour_of_day",
+      "amount",
+      "log_amount",
+      "oldbalanceOrg",
+      "oldbalanceDest",
+      "amount_to_orig_balance",
+      "dest_is_zero_before"
+    ],
+    "features_dropped": [
+      "newbalanceOrig",
+      "newbalanceDest",
+      "orig_balance_diff",
+      "dest_balance_diff",
+      "orig_error",
+      "dest_error",
+      "orig_emptied",
+      "dest_is_zero_after"
+    ],
+    "split_sizes": {
+      "train": 3500,
+      "val": 750,
+      "test": 750
+    },
+    "models": {
+      "Logistic Regression": {
+        "cv_pr_auc_mean": 0.6997,
+        "cv_pr_auc_std": 0.0347,
+        "test_metrics": {
+          "threshold": 0.9158,
+          "precision": 0.7083,
+          "recall": 0.4595,
+          "f1": 0.5574,
+          "roc_auc": 0.953,
+          "pr_auc": 0.6451,
+          "fpr": 0.0098,
+          "brier_score": 0.07581,
+          "confusion_matrix": {
+            "tn": 706,
+            "fp": 7,
+            "fn": 20,
+            "tp": 17
+          }
+        }
+      },
+      "Random Forest": {
+        "cv_pr_auc_mean": 0.9993,
+        "cv_pr_auc_std": 0.0013,
+        "test_metrics": {
+          "threshold": 0.5419,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "roc_auc": 1.0,
+          "pr_auc": 1.0,
+          "fpr": 0.0,
+          "brier_score": 0.00126,
+          "confusion_matrix": {
+            "tn": 713,
+            "fp": 0,
+            "fn": 0,
+            "tp": 37
+          }
+        }
+      },
+      "XGBoost": {
+        "cv_pr_auc_mean": 0.9979,
+        "cv_pr_auc_std": 0.0025,
+        "test_metrics": {
+          "threshold": 0.7349,
+          "precision": 0.973,
+          "recall": 0.973,
+          "f1": 0.973,
+          "roc_auc": 1.0,
+          "pr_auc": 0.9993,
+          "fpr": 0.0014,
+          "brier_score": 0.00144,
+          "confusion_matrix": {
+            "tn": 712,
+            "fp": 1,
+            "fn": 1,
+            "tp": 36
+          }
+        }
+      }
+    }
+  },
+  "benchmark_c_third_party_upi": {
+    "title": "Third-Party 2,666-row CSV (Experimental \u2014 Unverified Origin)",
+    "source_url": "https://github.com/anuragaryanyt/upiFraudDetection",
+    "sha256": "dd57c8fc43a25a975d5f4340be41edc6bbd0835f6fe97e00dddc599392ab07d0",
+    "license": "None specified (all rights reserved by default; raw CSV kept out of Git)",
+    "caveats": [
+      "Forensic audit shows 5-digit US ZIP codes (1330-99783) and 49 encoded states (0-50), consistent with a US Sparkov credit-card subset disguised as Indian UPI.",
+      "Actual class balance is 59.19% fraud (1,578 fraud / 1,088 legitimate) \u2014 inverted and unrealistic for payment fraud.",
+      "Sequential fake phone prefixes (9 hardcoded 4-digit prefixes) used as upi_number.",
+      "Days 5-12 are completely missing; trans_year is constant (2022); category/state legends are missing.",
+      "No independent verification of fraud labels exists."
+    ],
+    "total_rows": 2666,
+    "fraud_rows": 1578,
+    "legitimate_rows": 1088,
+    "fraud_rate": 0.5919,
+    "features_used": [
+      "category",
+      "state",
+      "trans_hour",
+      "trans_day",
+      "trans_month",
+      "age",
+      "trans_amount"
+    ],
+    "features_dropped": [
+      "Unnamed: 0",
+      "trans_year",
+      "upi_number",
+      "zip"
+    ],
+    "split_sizes": {
+      "train": 1866,
+      "val": 400,
+      "test": 400
+    },
+    "models": {
+      "Logistic Regression": {
+        "cv_pr_auc_mean": 0.9364,
+        "cv_pr_auc_std": 0.0147,
+        "test_metrics": {
+          "threshold": 0.1599,
+          "precision": 0.7214,
+          "recall": 0.9831,
+          "f1": 0.8321,
+          "roc_auc": 0.9188,
+          "pr_auc": 0.948,
+          "fpr": 0.5521,
+          "brier_score": 0.11306,
+          "confusion_matrix": {
+            "tn": 73,
+            "fp": 90,
+            "fn": 4,
+            "tp": 233
+          }
+        }
+      },
+      "Random Forest": {
+        "cv_pr_auc_mean": 0.9906,
+        "cv_pr_auc_std": 0.0033,
+        "test_metrics": {
+          "threshold": 0.441,
+          "precision": 0.9786,
+          "recall": 0.9662,
+          "f1": 0.9724,
+          "roc_auc": 0.9936,
+          "pr_auc": 0.9959,
+          "fpr": 0.0307,
+          "brier_score": 0.04747,
+          "confusion_matrix": {
+            "tn": 158,
+            "fp": 5,
+            "fn": 8,
+            "tp": 229
+          }
+        }
+      },
+      "XGBoost": {
+        "cv_pr_auc_mean": 0.9949,
+        "cv_pr_auc_std": 0.0018,
+        "test_metrics": {
+          "threshold": 0.276,
+          "precision": 0.9474,
+          "recall": 0.9873,
+          "f1": 0.9669,
+          "roc_auc": 0.9962,
+          "pr_auc": 0.9976,
+          "fpr": 0.0798,
+          "brier_score": 0.02227,
+          "confusion_matrix": {
+            "tn": 150,
+            "fp": 13,
+            "fn": 3,
+            "tp": 234
+          }
+        }
+      }
+    }
+  }
+}

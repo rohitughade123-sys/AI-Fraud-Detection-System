@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}Live Monitoring — FraudGuard AI{% endblock %}
+{% block page_title %}Live Transaction Monitoring{% endblock %}
+{% block page_subtitle %}Simulated live transaction replay using historical synthetic PaySim records ({{ "{:,}".format(state.total_rows) }} rows){% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-info-box">
+    <strong>Simulated Live Replay Notice:</strong>
+    Streaming incrementally from <code>data/{{ state.dataset_name }}</code> (NOT connected to any live banking network).
+    Ground-truth <code>isFraud</code> labels are strictly stripped before model inference and used solely for post-prediction evaluation below.
+</div>
+
+<section class="panel control-panel">
+    <div class="control-left">
+        <span class="live-dot {% if state.status == 'running' %}pulsing{% endif %}" id="liveDot"></span>
+        <span class="control-status" id="replayStatus">{{ state.status | upper }}</span>
+        <span class="tag" id="progressTag">{{ "{:,}".format(state.processed) }} / {{ "{:,}".format(state.total_rows) }} ({{ state.progress_pct }}%)</span>
+    </div>
+    <div class="control-buttons">
+        <label class="speed-label" for="speedSelect">Speed:</label>
+        <select id="speedSelect" class="speed-select">
+            {% for sp in allowed_speeds %}
+            <option value="{{ sp }}" {% if sp == state.target_tps %}selected{% endif %}>{{ sp }} tx/sec</option>
+            {% endfor %}
+        </select>
+        <button type="button" class="btn btn-primary btn-sm" id="btnStart">▶ Start</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnPause">❚❚ Pause</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnResume">↻ Resume</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnStop">■ Stop</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnRestart">⟲ Restart</button>
+    </div>
+</section>
+
+<div class="meter-track" style="margin-bottom:20px;">
+    <div class="meter-fill fill-blue" id="replayProgressBar" style="width: {{ state.progress_pct }}%;"></div>
+</div>
+
+<section class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Processed</div>
+        <div class="kpi-value" id="kpiProcessed">{{ "{:,}".format(state.processed) }}</div>
+        <div class="kpi-meta" id="kpiRemaining">Remaining: {{ "{:,}".format(state.remaining) }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Flagged Alerts</div>
+        <div class="kpi-value accent-amber" id="kpiFlagged">{{ "{:,}".format(state.flagged_count) }}</div>
+        <div class="kpi-meta" id="kpiBreakdown">High: {{ state.high_risk_count }} · Med: {{ state.medium_risk_count }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Throughput</div>
+        <div class="kpi-value accent-blue"><span id="kpiTps">{{ state.actual_tps }}</span> <span class="unit">tx/s</span></div>
+        <div class="kpi-meta" id="kpiTarget">Target: {{ state.target_tps }} tx/s</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Elapsed Time</div>
+        <div class="kpi-value"><span id="kpiElapsed">{{ state.elapsed_seconds }}</span> <span class="unit">s</span></div>
+        <div class="kpi-meta" id="kpiStep">Sim step: {{ state.last_step }}</div>
+    </div>
+</section>
+
+<section class="grid-2">
+    <div class="panel">
+        <div class="panel-header"><h2>Live Throughput (tx/sec)</h2></div>
+        <div class="chart-wrap"><canvas id="tpsChart"></canvas></div>
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>Legitimate vs Flagged</h2></div>
+        <div class="chart-wrap"><canvas id="distChart"></canvas></div>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Post-Prediction Ground-Truth Evaluation (Isolated from Inference)</h2>
+        <span class="tag">Labels hidden from model</span>
+    </div>
+    <div class="mini-metrics" id="evalMetrics">
+        <div><span>Actual Fraud Seen</span><strong id="evActual">{{ state.post_prediction_eval.actual_fraud_seen if state.post_prediction_eval else 0 }}</strong></div>
+        <div><span>True Positives</span><strong id="evTp">{{ state.post_prediction_eval.tp if state.post_prediction_eval else 0 }}</strong></div>
+        <div><span>False Positives</span><strong id="evFp">{{ state.post_prediction_eval.fp if state.post_prediction_eval else 0 }}</strong></div>
+        <div><span>False Negatives</span><strong id="evFn">{{ state.post_prediction_eval.fn if state.post_prediction_eval else 0 }}</strong></div>
+        <div><span>Live Precision</span><strong id="evPrec">{{ "%.4f"|format(state.post_prediction_eval.precision) if state.post_prediction_eval else "—" }}</strong></div>
+        <div><span>Live Recall</span><strong id="evRec">{{ "%.4f"|format(state.post_prediction_eval.recall) if state.post_prediction_eval else "—" }}</strong></div>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Live Transaction Feed (click any row to investigate)</h2>
+        <a href="{{ url_for('investigations') }}" class="link-inline">Open Fraud Alert Queue →</a>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Step</th>
+                    <th>Type</th>
+                    <th>Amount</th>
+                    <th>Sender Start → End</th>
+                    <th>Fraud Prob.</th>
+                    <th>Risk</th>
+                    <th>Prediction</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="feedBody">
+                {% for tx in state.recent_transactions %}
+                <tr>
+                    <td class="mono">{{ tx.tx_id }}</td>
+                    <td class="mono">{{ tx.step }}</td>
+                    <td><span class="type-pill">{{ tx.type }}</span></td>
+                    <td class="mono">{{ "{:,.2f}".format(tx.amount) }}</td>
+                    <td class="mono">{{ "{:,.0f}".format(tx.oldbalanceOrg) }} → {{ "{:,.0f}".format(tx.newbalanceOrig) }}</td>
+                    <td class="mono">{{ "%.2f%%"|format(tx.fraud_probability_pct) }}</td>
+                    <td><span class="badge badge-{{ tx.risk_class }}">{{ tx.risk_level }}</span></td>
+                    <td><strong>{{ tx.prediction_label }}</strong></td>
+                    <td><a href="/investigate/{{ tx.tx_id }}" class="link-inline">Inspect →</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9" class="muted" style="text-align:center; padding:24px;">Click <strong>Start</strong> to begin incremental replay of <code>data/{{ state.dataset_name }}</code>.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const tpsCanvas = document.getElementById("tpsChart");
+    const distCanvas = document.getElementById("distChart");
+
+    const tpsChart = new Chart(tpsCanvas, {
+        type: "line",
+        data: { labels: [], datasets: [{ label: "tx/sec", data: [], borderColor: "#38bdf8", backgroundColor: "rgba(56,189,248,0.12)", fill: true, tension: 0.3, pointRadius: 2 }] },
+        options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            scales: {
+                x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.12)" } }
+            },
+            plugins: { legend: { display: false } }
+        }
+    });
+
+    const distChart = new Chart(distCanvas, {
+        type: "doughnut",
+        data: {
+            labels: ["Low Risk", "Medium Risk", "High Risk"],
+            datasets: [{ data: [{{ state.low_risk_count }}, {{ state.medium_risk_count }}, {{ state.high_risk_count }}], backgroundColor: ["#10b981", "#f59e0b", "#ef4444"], borderWidth: 0 }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false, animation: false, cutout: "65%",
+            plugins: { legend: { position: "bottom", labels: { color: "#cbd5e1", boxWidth: 12 } } }
+        }
+    });
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function renderState(st) {
+        document.getElementById("replayStatus").textContent = st.status.toUpperCase();
+        const dot = document.getElementById("liveDot");
+        dot.classList.toggle("pulsing", st.status === "running");
+
+        document.getElementById("progressTag").textContent = `${st.processed.toLocaleString()} / ${st.total_rows.toLocaleString()} (${st.progress_pct}%)`;
+        document.getElementById("replayProgressBar").style.width = `${st.progress_pct}%`;
+        document.getElementById("kpiProcessed").textContent = st.processed.toLocaleString();
+        document.getElementById("kpiRemaining").textContent = `Remaining: ${st.remaining.toLocaleString()}`;
+        document.getElementById("kpiFlagged").textContent = st.flagged_count.toLocaleString();
+        document.getElementById("kpiBreakdown").textContent = `High: ${st.high_risk_count} · Med: ${st.medium_risk_count}`;
+        document.getElementById("kpiTps").textContent = st.actual_tps;
+        document.getElementById("kpiTarget").textContent = `Target: ${st.target_tps} tx/s`;
+        document.getElementById("kpiElapsed").textContent = st.elapsed_seconds;
+        document.getElementById("kpiStep").textContent = `Sim step: ${st.last_step}`;
+
+        if (st.post_prediction_eval) {
+            const ev = st.post_prediction_eval;
+            document.getElementById("evActual").textContent = ev.actual_fraud_seen;
+            document.getElementById("evTp").textContent = ev.tp;
+            document.getElementById("evFp").textContent = ev.fp;
+            document.getElementById("evFn").textContent = ev.fn;
+            document.getElementById("evPrec").textContent = ev.precision.toFixed(4);
+            document.getElementById("evRec").textContent = ev.recall.toFixed(4);
+        }
+
+        const series = st.throughput_series || [];
+        tpsChart.data.labels = series.map(p => p.t + "s");
+        tpsChart.data.datasets[0].data = series.map(p => p.tps);
+        tpsChart.update();
+
+        distChart.data.datasets[0].data = [st.low_risk_count, st.medium_risk_count, st.high_risk_count];
+        distChart.update();
+
+        const tbody = document.getElementById("feedBody");
+        const txs = st.recent_transactions || [];
+        if (txs.length > 0) {
+            tbody.innerHTML = txs.map(tx => `
+                <tr>
+                    <td class="mono">${escapeHtml(tx.tx_id)}</td>
+                    <td class="mono">${tx.step}</td>
+                    <td><span class="type-pill">${escapeHtml(tx.type)}</span></td>
+                    <td class="mono">${Number(tx.amount).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+                    <td class="mono">${Math.round(tx.oldbalanceOrg).toLocaleString()} → ${Math.round(tx.newbalanceOrig).toLocaleString()}</td>
+                    <td class="mono">${Number(tx.fraud_probability_pct).toFixed(2)}%</td>
+                    <td><span class="badge badge-${escapeHtml(tx.risk_class)}">${escapeHtml(tx.risk_level)}</span></td>
+                    <td><strong>${escapeHtml(tx.prediction_label)}</strong></td>
+                    <td><a href="/investigate/${encodeURIComponent(tx.tx_id)}" class="link-inline">Inspect →</a></td>
+                </tr>
+            `).join("");
+        }
+    }
+
+    async function callReplay(url, payload) {
+        const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload || {})
+        });
+        if (res.ok) renderState(await res.json());
+    }
+
+    const speedSel = document.getElementById("speedSelect");
+    document.getElementById("btnStart").addEventListener("click", () => callReplay("/api/replay/start", { speed: Number(speedSel.value) }));
+    document.getElementById("btnPause").addEventListener("click", () => callReplay("/api/replay/pause"));
+    document.getElementById("btnResume").addEventListener("click", () => callReplay("/api/replay/resume"));
+    document.getElementById("btnStop").addEventListener("click", () => callReplay("/api/replay/stop"));
+    document.getElementById("btnRestart").addEventListener("click", () => callReplay("/api/replay/restart", { speed: Number(speedSel.value) }));
+    speedSel.addEventListener("change", () => callReplay("/api/replay/speed", { speed: Number(speedSel.value) }));
+
+    async function poll() {
+        try {
+            const res = await fetch("/api/replay/status");
+            if (res.ok) renderState(await res.json());
+        } catch (e) {}
+    }
+    poll();
+    setInterval(poll, 1000);
+});
+</script>
+{% endblock %}

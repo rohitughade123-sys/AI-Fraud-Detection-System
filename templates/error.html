@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} — FraudGuard AI{% endblock %}
+{% block page_title %}Error {{ code }}{% endblock %}
+{% block page_subtitle %}{{ message }}{% endblock %}
+
+{% block content %}
+<section class="panel empty-state">
+    <p>{{ message }}</p>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Return to Dashboard</a>
+</section>
+{% endblock %}

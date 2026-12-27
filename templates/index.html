@@ -1,439 +1,94 @@
-<!DOCTYPE html>
-<html lang="en">
-
-<head>
-
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>AI Fraud Detection System</title>
-
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
-
-</head>
-
-
-<body>
-
-<div class="container">
-
-    <div class="card">
-
-        <!-- HEADER -->
-
-        <h1>💳 AI Fraud Detection System</h1>
-
-        <p class="subtitle">
-            Intelligent Banking Transaction Analysis
-        </p>
-
-
-        <!-- FORM -->
-
-        <form action="/predict"
-              method="POST"
-              id="fraudForm">
-
-
-            <div class="grid">
-
-
-                <!-- TRANSACTION AMOUNT -->
-
-                <div class="input-box">
-
-                    <label>
-                        Transaction Amount (₹)
-                    </label>
-
-                    <input
-                        type="number"
-                        name="amount"
-                        min="1"
-                        step="0.01"
-                        placeholder="e.g. 2500"
-                        required>
-
-                </div>
-
-
-                <!-- LOCATION -->
-
-                <div class="input-box">
-
-                    <label>
-                        📍 Transaction Location
-                    </label>
-
-                    <select name="location" required>
-
-                        <option value="">
-                            Select location type
-                        </option>
-
-                        <option value="Home Location">
-                            Home / Registered Location
-                        </option>
-
-                        <option value="Different City">
-                            Different City
-                        </option>
-
-                        <option value="Different State">
-                            Different State
-                        </option>
-
-                        <option value="International">
-                            International
-                        </option>
-
-                    </select>
-
-                </div>
-
-
-                <!-- PAYMENT METHOD -->
-
-                <div class="input-box">
-
-                    <label>
-                        💳 Payment Method
-                    </label>
-
-                    <select name="payment_method" required>
-
-                        <option value="">
-                            Select payment method
-                        </option>
-
-                        <option value="UPI">
-                            UPI
-                        </option>
-
-                        <option value="Debit Card">
-                            Debit Card
-                        </option>
-
-                        <option value="Credit Card">
-                            Credit Card
-                        </option>
-
-                        <option value="Net Banking">
-                            Net Banking
-                        </option>
-
-                        <option value="Wallet">
-                            Wallet
-                        </option>
-
-                        <option value="ATM Withdrawal">
-                            ATM Withdrawal
-                        </option>
-
-                        <option value="POS Machine">
-                            POS Machine
-                        </option>
-
-                    </select>
-
-                </div>
-
-
-                <!-- FREQUENCY -->
-
-                <div class="input-box">
-
-                    <label>
-                        🔄 Transaction Frequency
-                    </label>
-
-                    <select name="frequency" required>
-
-                        <option value="">
-                            Select frequency
-                        </option>
-
-                        <option value="Multiple Times Today">
-                            Multiple Times Today
-                        </option>
-
-                        <option value="Daily">
-                            Daily
-                        </option>
-
-                        <option value="Every 2-3 Days">
-                            Every 2–3 Days
-                        </option>
-
-                        <option value="Weekly">
-                            Weekly
-                        </option>
-
-                        <option value="Monthly">
-                            Monthly
-                        </option>
-
-                    </select>
-
-                </div>
-
-
-                <!-- AVERAGE AMOUNT -->
-
-                <div class="input-box">
-
-                    <label>
-                        📊 Average Transaction Amount (₹)
-                    </label>
-
-                    <input
-                        type="number"
-                        name="avg"
-                        min="1"
-                        step="0.01"
-                        placeholder="e.g. 1800"
-                        required>
-
-                </div>
-
-
-                <!-- TIME VALUE -->
-
-                <div class="input-box">
-
-                    <label>
-                        ⏱ Time Since Last Transaction
-                    </label>
-
-                    <div class="time-row">
-
-                        <input
-                            type="number"
-                            name="time_value"
-                            min="0.01"
-                            step="0.01"
-                            placeholder="e.g. 10"
-                            required>
-
-
-                        <select name="time_unit" required>
-
-                            <option value="seconds">
-                                Seconds
-                            </option>
-
-                            <option value="minutes" selected>
-                                Minutes
-                            </option>
-
-                            <option value="hours">
-                                Hours
-                            </option>
-
-                            <option value="days">
-                                Days
-                            </option>
-
-                            <option value="months">
-                                Months
-                            </option>
-
-                        </select>
-
-                    </div>
-
-                    <small>
-                        The value will automatically be converted
-                        to minutes for the model.
-                    </small>
-
-                </div>
-
-
-                <!-- HOUR -->
-
-                <div class="input-box">
-
-                    <label>
-                        🕐 Transaction Hour
-                    </label>
-
-                    <input
-                        type="number"
-                        name="hour"
-                        min="0"
-                        max="23"
-                        placeholder="0 – 23"
-                        required>
-
-                    <small>
-                        Example: 14 = 2:00 PM
-                    </small>
-
-                </div>
-
-
-                <!-- DAY -->
-
-                <div class="input-box">
-
-                    <label>
-                        📅 Day of Month
-                    </label>
-
-                    <input
-                        type="number"
-                        name="day"
-                        min="1"
-                        max="31"
-                        placeholder="1 – 31"
-                        required>
-
-                </div>
-
-
-                <!-- WEEKEND -->
-
-                <div class="input-box">
-
-                    <label>
-                        🌤 Weekend
-                    </label>
-
-                    <select name="weekend" required>
-
-                        <option value="0">
-                            No
-                        </option>
-
-                        <option value="1">
-                            Yes
-                        </option>
-
-                    </select>
-
-                </div>
-
-
-                <!-- DEVICE -->
-
-                <div class="input-box">
-
-                    <label>
-                        📱 Device Status
-                    </label>
-
-                    <select name="device" required>
-
-                        <option value="">
-                            Select device status
-                        </option>
-
-                        <option value="Known Device">
-                            Known Device
-                        </option>
-
-                        <option value="New Device">
-                            New Device
-                        </option>
-
-                    </select>
-
-                </div>
-
-
-            </div>
-
-
-            <!-- ANALYZE BUTTON -->
-
-            <button
-                type="submit"
-                id="analyzeButton">
-
-                🔍 Analyze Transaction
-
-            </button>
-
-
-        </form>
-
-
-        <!-- INFORMATION -->
-
-        <div class="info-section">
-
-            <div class="info-card">
-
-                <span>🤖</span>
-
-                <div>
-
-                    <strong>
-                        AI Ensemble
-                    </strong>
-
-                    <p>
-                        Random Forest + Gradient Boost +
-                        XGBoost
-                    </p>
-
-                </div>
-
-            </div>
-
-
-            <div class="info-card">
-
-                <span>🛡️</span>
-
-                <div>
-
-                    <strong>
-                        Anomaly Detection
-                    </strong>
-
-                    <p>
-                        Isolation Forest
-                    </p>
-
-                </div>
-
-            </div>
-
-
-            <div class="info-card">
-
-                <span>🔒</span>
-
-                <div>
-
-                    <strong>
-                        Intelligent Analysis
-                    </strong>
-
-                    <p>
-                        Multi-factor transaction assessment
-                    </p>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
+{% extends "base.html" %}
+{% block title %}Check Transaction — FraudGuard AI{% endblock %}
+{% block page_title %}Interactive Transaction Scoring{% endblock %}
+{% block page_subtitle %}Enter PaySim-compatible features to get a calibrated probability and SHAP explanation{% endblock %}
+
+{% block content %}
+<div class="panel">
+    <div class="panel-header">
+        <h2>Demo Presets</h2>
+        <span class="tag">Model: {{ model_name }} · Threshold: {{ threshold }}</span>
     </div>
-
+    <div class="preset-row">
+        {% for preset in presets %}
+        <button type="button" class="preset-btn" data-preset='{{ preset.data | tojson }}'>
+            <strong>{{ preset.label }}</strong>
+            <span>{{ preset.badge }}</span>
+        </button>
+        {% endfor %}
+    </div>
 </div>
 
+<div class="panel">
+    <div class="panel-header">
+        <h2>Transaction Details</h2>
+    </div>
 
-<!-- JAVASCRIPT -->
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
 
-<script src="{{ url_for('static', filename='script.js') }}"></script>
+    <form action="{{ url_for('predict') }}" method="POST" id="predictForm">
+        <div class="form-grid">
+            <div class="field">
+                <label for="type">Transaction Type</label>
+                <select name="type" id="type" required>
+                    {% for t in tx_types %}
+                    <option value="{{ t }}" {% if form_values.get('type') == t %}selected{% endif %}>{{ t }}</option>
+                    {% endfor %}
+                </select>
+                <small>In PaySim, fraud occurs only in TRANSFER and CASH_OUT.</small>
+            </div>
 
+            <div class="field">
+                <label for="step">Simulation Step (Hour)</label>
+                <input type="number" name="step" id="step" min="1" max="10000" step="1"
+                       value="{{ form_values.get('step', '120') }}" required>
+                <small>1 hour unit in simulation (typical range: 1–743).</small>
+            </div>
 
-</body>
+            <div class="field">
+                <label for="amount">Transaction Amount</label>
+                <input type="number" name="amount" id="amount" min="0" step="0.01"
+                       placeholder="e.g. 95000" value="{{ form_values.get('amount', '') }}" required>
+            </div>
 
-</html>
+            <div class="field">
+                <label for="oldbalanceOrg">Sender Start Balance (oldbalanceOrg)</label>
+                <input type="number" name="oldbalanceOrg" id="oldbalanceOrg" min="0" step="0.01"
+                       placeholder="e.g. 110000" value="{{ form_values.get('oldbalanceOrg', '') }}" required>
+            </div>
+
+            <div class="field">
+                <label for="newbalanceOrig">Sender End Balance (newbalanceOrig)</label>
+                <input type="number" name="newbalanceOrig" id="newbalanceOrig" min="0" step="0.01"
+                       placeholder="e.g. 15000" value="{{ form_values.get('newbalanceOrig', '') }}" required>
+            </div>
+
+            <div class="field">
+                <label for="oldbalanceDest">Receiver Start Balance (oldbalanceDest)</label>
+                <input type="number" name="oldbalanceDest" id="oldbalanceDest" min="0" step="0.01"
+                       placeholder="e.g. 0" value="{{ form_values.get('oldbalanceDest', '') }}" required>
+            </div>
+
+            <div class="field">
+                <label for="newbalanceDest">Receiver End Balance (newbalanceDest)</label>
+                <input type="number" name="newbalanceDest" id="newbalanceDest" min="0" step="0.01"
+                       placeholder="e.g. 0" value="{{ form_values.get('newbalanceDest', '') }}" required>
+            </div>
+
+            <div class="field">
+                <label for="actual_label">Actual Label (Optional, for evaluation)</label>
+                <select name="actual_label" id="actual_label">
+                    <option value="">Unknown / Live</option>
+                    <option value="0" {% if form_values.get('actual_label') == '0' %}selected{% endif %}>0 — Legitimate</option>
+                    <option value="1" {% if form_values.get('actual_label') == '1' %}selected{% endif %}>1 — Fraud</option>
+                </select>
+                <small>Never passed into the model; shown only for side-by-side comparison.</small>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg">Analyze Transaction</button>
+    </form>
+</div>
+{% endblock %}

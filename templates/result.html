@@ -1,377 +1,130 @@
-<!DOCTYPE html>
-<html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
-    <title>Fraud Analysis Result</title>
-
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
-</head>
-
-<body>
-
-<div class="container">
-
-    <div class="card result-card">
-
-        <!-- ========================= -->
-        <!-- RESULT HEADER -->
-        <!-- ========================= -->
-
-        {% if risk_class == "high" %}
-            {% set status_class = "danger-text" %}
-            {% set icon_class = "danger-icon" %}
-            {% set status_icon = "⚠" %}
-
-        {% elif risk_class == "medium" %}
-            {% set status_class = "warning-text" %}
-            {% set icon_class = "warning-icon" %}
-            {% set status_icon = "!" %}
-
-        {% else %}
-            {% set status_class = "safe-text" %}
-            {% set icon_class = "safe-icon" %}
-            {% set status_icon = "✓" %}
-        {% endif %}
-
-
-        <div class="result-header">
-
-            <div class="status-icon {{ icon_class }}">
-                {{ status_icon }}
-            </div>
-
-            <h1 class="{{ status_class }}">
-                {{ result }}
-            </h1>
-
-            <p class="subtitle">
-                AI Ensemble Fraud Analysis Report
-            </p>
-
-        </div>
-
-
-        <!-- ========================= -->
-        <!-- RISK METER -->
-        <!-- ========================= -->
-
-        <div class="risk-section">
-
-            <div class="risk-title">
-
-                <span>
-                    Overall Risk Score
-                </span>
-
-                <strong>
-                    {{ fraud_score }}%
-                </strong>
-
-            </div>
-
-
-            <div class="risk-bar">
-
-                <div
-                    class="risk-fill {{ risk_class }}"
-                    data-score="{{ fraud_score }}">
-                </div>
-
-            </div>
-
-
-            <div class="risk-labels">
-
-                <span>Low</span>
-                <span>Medium</span>
-                <span>High</span>
-
-            </div>
-
-
-            <div class="risk-level">
-
-                Risk Level:
-
-                <strong>
-                    {{ risk_level }}
-                </strong>
-
-            </div>
-
-        </div>
-
-
-        <!-- ========================= -->
-        <!-- MAIN SCORE CARDS -->
-        <!-- ========================= -->
-
-        <div class="result-box">
-
-            <div class="result-item">
-
-                <h2>
-                    Fraud Score
-                </h2>
-
-                <h3>
-                    {{ fraud_score }}%
-                </h3>
-
-            </div>
-
-
-            <div class="result-item">
-
-                <h2>
-                    Ensemble Confidence
-                </h2>
-
-                <h3>
-                    {{ confidence }}%
-                </h3>
-
-            </div>
-
-        </div>
-
-
-        <!-- ========================= -->
-        <!-- MODEL ANALYSIS -->
-        <!-- ========================= -->
-
-        <div class="section-title">
-
-            <h2>
-                🤖 Model Analysis
-            </h2>
-
-            <p>
-                Individual model fraud probabilities
-            </p>
-
-        </div>
-
-
-        <div class="models">
-
-
-            <!-- RANDOM FOREST -->
-
-            <div class="model-card compact">
-
-                <h3>
-                    🌲 Random Forest
-                </h3>
-
-                <p>
-                    {{ rf }}%
-                </p>
-
-
-                {% if rf_vote == "Fraud" %}
-
-                    <span class="model-vote vote-fraud">
-                        Fraud
-                    </span>
-
-                {% else %}
-
-                    <span class="model-vote vote-normal">
-                        Normal
-                    </span>
-
-                {% endif %}
-
-            </div>
-
-
-            <!-- GRADIENT BOOST -->
-
-            <div class="model-card compact">
-
-                <h3>
-                    ⚡ Gradient Boost
-                </h3>
-
-                <p>
-                    {{ gb }}%
-                </p>
-
-
-                {% if gb_vote == "Fraud" %}
-
-                    <span class="model-vote vote-fraud">
-                        Fraud
-                    </span>
-
-                {% else %}
-
-                    <span class="model-vote vote-normal">
-                        Normal
-                    </span>
-
-                {% endif %}
-
-            </div>
-
-
-            <!-- XGBOOST -->
-
-            <div class="model-card compact">
-
-                <h3>
-                    🚀 XGBoost
-                </h3>
-
-                <p>
-                    {{ xgb }}%
-                </p>
-
-
-                {% if xgb_vote == "Fraud" %}
-
-                    <span class="model-vote vote-fraud">
-                        Fraud
-                    </span>
-
-                {% else %}
-
-                    <span class="model-vote vote-normal">
-                        Normal
-                    </span>
-
-                {% endif %}
-
-            </div>
-
-        </div>
-
-
-        <!-- ========================= -->
-        <!-- AI REASONING -->
-        <!-- ========================= -->
-
-        <div class="reasoning-section">
-
-            <div class="section-title">
-
-                <h2>
-                    🧠 Why did the system make this decision?
-                </h2>
-
-                <p>
-                    Key factors considered by the fraud detection system
-                </p>
-
-            </div>
-
-
-            <div class="reason-list">
-
-                {% for reason in reasons %}
-
-                    <div class="reason-item">
-
-                        <span class="reason-dot">
-                            •
-                        </span>
-
-                        <span>
-                            {{ reason }}
-                        </span>
-
-                    </div>
-
-                {% endfor %}
-
-            </div>
-
-        </div>
-
-
-        <!-- ========================= -->
-        <!-- RECOMMENDATION -->
-        <!-- ========================= -->
-
-        {% if risk_class == "high" %}
-
-            {% set recommendation_class = "recommendation-high" %}
-            {% set recommendation_icon = "🚫" %}
-
-        {% elif risk_class == "medium" %}
-
-            {% set recommendation_class = "recommendation-medium" %}
-            {% set recommendation_icon = "🔍" %}
-
-        {% else %}
-
-            {% set recommendation_class = "recommendation-low" %}
-            {% set recommendation_icon = "✓" %}
-
-        {% endif %}
-
-
-        <div class="recommendation {{ recommendation_class }}">
-
-            <div class="recommendation-icon">
-                {{ recommendation_icon }}
-            </div>
-
-
-            <div>
-
-                <h3>
-                    Recommended Action
-                </h3>
-
-                <p>
-                    {{ recommendation }}
-                </p>
-
-            </div>
-
-        </div>
-
-
-        <!-- ========================= -->
-        <!-- BACK BUTTON -->
-        <!-- ========================= -->
-
-        <a
-            href="/"
-            class="back-button">
-            ← Analyze Another Transaction
-        </a>
-
-
-        <!-- ========================= -->
-        <!-- FOOTER -->
-        <!-- ========================= -->
-
-        <div class="footer-note">
-
-            Powered by Random Forest •
-            Gradient Boosting •
-            XGBoost •
-            Isolation Forest
-
-        </div>
-
-
+{% extends "base.html" %}
+{% block title %}Analysis Result — FraudGuard AI{% endblock %}
+{% block page_title %}Transaction Analysis Report{% endblock %}
+{% block page_subtitle %}Transaction ID: {{ tx_id }} · Model: {{ result.model_name }}{% endblock %}
+
+{% block content %}
+<section class="panel result-banner banner-{{ result.risk_class }}">
+    <div class="banner-left">
+        <span class="badge badge-{{ result.risk_class }}">{{ result.risk_level }}</span>
+        <h2 class="result-headline">{{ result.prediction_label }}</h2>
+        <p>{{ result.recommendation }}</p>
     </div>
+    <div class="banner-right">
+        <div class="big-score">{{ "%.2f%%"|format(result.fraud_probability_pct) }}</div>
+        <div class="big-score-label">Fraud Probability</div>
+    </div>
+</section>
 
+<section class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Model Prediction</div>
+        <div class="kpi-value">{{ result.prediction_label }}</div>
+        <div class="kpi-meta">Decision threshold: {{ result.threshold }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Fraud Probability</div>
+        <div class="kpi-value accent-blue">{{ "%.2f%%"|format(result.fraud_probability_pct) }}</div>
+        <div class="kpi-meta">Calibrated model output</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Risk Classification</div>
+        <div class="kpi-value">{{ result.risk_level }}</div>
+        <div class="kpi-meta">Tiered policy band</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Anomaly Percentile</div>
+        <div class="kpi-value {% if result.anomaly_flag %}accent-amber{% endif %}">{{ "%.1f"|format(result.anomaly_percentile) }}th</div>
+        <div class="kpi-meta">Isolation Forest (unsupervised)</div>
+    </div>
+</section>
+
+{% if actual_label is not none %}
+<section class="panel">
+    <div class="panel-header"><h2>Historical Ground-Truth Comparison</h2></div>
+    <p>
+        Actual label provided: <strong>{% if actual_label == 1 %}FRAUD (1){% else %}LEGITIMATE (0){% endif %}</strong> ·
+        Model binary prediction: <strong>{% if result.is_fraud_pred == 1 %}FRAUD (1){% else %}LEGITIMATE (0){% endif %}</strong> ·
+        {% if actual_label == result.is_fraud_pred %}
+        <span class="badge badge-low">Match</span>
+        {% else %}
+        <span class="badge badge-high">Mismatch</span>
+        {% endif %}
+    </p>
+</section>
+{% endif %}
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Fraud Probability Meter</h2>
+        <span class="mono">{{ "%.2f%%"|format(result.fraud_probability_pct) }}</span>
+    </div>
+    <div class="meter-track">
+        <div class="meter-fill fill-{{ result.risk_class }}" data-score="{{ result.fraud_probability_pct }}"></div>
+    </div>
+    <div class="meter-labels">
+        <span>0% (Legitimate)</span>
+        <span>Decision Threshold ({{ "%.0f%%"|format(result.threshold * 100) }})</span>
+        <span>100% (Fraud)</span>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Explainable AI — SHAP Feature Contributions</h2>
+        <span class="tag">{{ result.explanation.method }}</span>
+    </div>
+    {% if result.explanation.contributions %}
+        <p class="helper-note">{{ result.explanation.note }}</p>
+        {% set max_abs = (result.explanation.contributions | map(attribute='contribution') | map('abs') | max) or 1 %}
+        <div class="shap-list">
+            {% for item in result.explanation.contributions %}
+            {% set pct = ((item.contribution | abs) / max_abs) * 100 %}
+            <div class="shap-row">
+                <div class="shap-label">{{ item.label }}</div>
+                <div class="shap-bar-area">
+                    <div class="shap-half shap-left">
+                        {% if item.direction == 'decreases_risk' %}
+                        <div class="shap-bar bar-down" data-width="{{ pct }}"></div>
+                        {% endif %}
+                    </div>
+                    <div class="shap-axis"></div>
+                    <div class="shap-half shap-right">
+                        {% if item.direction == 'increases_risk' %}
+                        <div class="shap-bar bar-up" data-width="{{ pct }}"></div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="shap-val mono {% if item.direction == 'increases_risk' %}accent-red{% else %}accent-green{% endif %}">
+                    {{ "%+.4f"|format(item.contribution) }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="shap-legend">
+            <span class="legend-down">◀ Decreases Fraud Risk</span>
+            <span class="legend-up">Increases Fraud Risk ▶</span>
+        </div>
+    {% else %}
+        <p class="muted">{{ result.explanation.note }}</p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <div class="panel-header"><h2>Submitted Transaction Input</h2></div>
+    <div class="mini-metrics">
+        <div><span>Type</span><strong>{{ result.input.type }}</strong></div>
+        <div><span>Step</span><strong>{{ result.input.step }}</strong></div>
+        <div><span>Amount</span><strong>{{ "{:,.2f}".format(result.input.amount) }}</strong></div>
+        <div><span>Sender Start</span><strong>{{ "{:,.2f}".format(result.input.oldbalanceOrg) }}</strong></div>
+        <div><span>Sender End</span><strong>{{ "{:,.2f}".format(result.input.newbalanceOrig) }}</strong></div>
+        <div><span>Receiver Start</span><strong>{{ "{:,.2f}".format(result.input.oldbalanceDest) }}</strong></div>
+        <div><span>Receiver End</span><strong>{{ "{:,.2f}".format(result.input.newbalanceDest) }}</strong></div>
+    </div>
+</section>
+
+<div class="btn-row">
+    <a href="{{ url_for('predict') }}" class="btn btn-primary">← Analyze Another Transaction</a>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
 </div>
-
-
-<script src="{{ url_for('static', filename='script.js') }}"></script>
-
-</body>
-
-</html>
+{% endblock %}

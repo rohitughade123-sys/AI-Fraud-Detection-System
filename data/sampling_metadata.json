@@ -1,0 +1,55 @@
+{
+  "dataset_name": "PaySim1 (Mobile Money Transaction Simulator)",
+  "data_nature": "Simulated mobile-money transactions based on aggregated patterns from real financial logs (NOT actual individual bank transactions).",
+  "kaggle_source": "https://www.kaggle.com/datasets/ealaxi/paysim1",
+  "paper": "https://arxiv.org/abs/1709.08945",
+  "source_used": "https://huggingface.co/datasets/vitaliy-sharandin/synthetic-fraud-detection/resolve/main/PS_20174392719_1491204439457_log.csv",
+  "generated_at_utc": "2026-12-27T15:11:26.692602+00:00",
+  "random_seed": 42,
+  "sampling_strategy": "stratified_imbalanced",
+  "sampling_rationale": "Stratified imbalanced sampling (250 fraud / 4750 legitimate, 5.00% fraud). The original PaySim ratio (0.1291%) would yield only ~6 fraud rows in a 5,000-row sample, which is too few for reliable stratified train/val/test evaluation (PR-AUC, Recall, F1, calibration).",
+  "original_dataset": {
+    "total_rows": 6362620,
+    "fraud_rows": 8213,
+    "legitimate_rows": 6354407,
+    "fraud_rate": 0.001291,
+    "fraud_by_type": {
+      "CASH_OUT": 4116,
+      "TRANSFER": 4097
+    },
+    "legit_by_type": {
+      "CASH_IN": 1399284,
+      "CASH_OUT": 2233384,
+      "DEBIT": 41432,
+      "PAYMENT": 2151495,
+      "TRANSFER": 528812
+    }
+  },
+  "sampled_dataset": {
+    "path": "data\\paysim_5k.csv",
+    "total_rows": 5000,
+    "fraud_rows": 250,
+    "legitimate_rows": 4750,
+    "fraud_rate": 0.05,
+    "rows_by_type": {
+      "CASH_IN": 1046,
+      "CASH_OUT": 1795,
+      "DEBIT": 31,
+      "PAYMENT": 1608,
+      "TRANSFER": 520
+    },
+    "fraud_by_type": {
+      "CASH_OUT": 125,
+      "TRANSFER": 125
+    },
+    "legit_allocation_by_type": {
+      "CASH_IN": 1046,
+      "CASH_OUT": 1670,
+      "DEBIT": 31,
+      "PAYMENT": 1608,
+      "TRANSFER": 395
+    }
+  },
+  "elapsed_seconds": 110.2,
+  "license": "CC BY-SA 4.0 (as listed on Kaggle ealaxi/paysim1)"
+}

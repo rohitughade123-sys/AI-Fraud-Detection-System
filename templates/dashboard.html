@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Overview — FraudGuard AI{% endblock %}
+{% block page_title %}Fraud Intelligence Overview{% endblock %}
+{% block page_subtitle %}Platform telemetry, replay status, risk distribution, and recent flagged alerts{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<section class="status-strip">
+    <div class="status-strip-left">
+        <span class="live-dot {% if replay_state.status == 'running' %}pulsing{% endif %}"></span>
+        <strong>Replay Status:</strong>
+        <span class="status-text">{{ replay_state.status | upper }}</span>
+        <span class="muted">· {{ "{:,}".format(replay_state.processed) }} / {{ "{:,}".format(replay_state.total_rows) }} PaySim rows processed ({{ replay_state.actual_tps }} tx/s)</span>
+    </div>
+    <div class="status-strip-right">
+        <span class="tag">Open Cases: {{ case_counts.open }}</span>
+        <a href="{{ url_for('monitoring') }}" class="link-inline">Open Live Monitoring →</a>
+    </div>
+</section>
+
+<section class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Total Analyzed</div>
+        <div class="kpi-value">{{ "{:,}".format(stats.total_analyzed) }}</div>
+        <div class="kpi-meta">Replay + Single + Batch</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Flagged Transactions</div>
+        <div class="kpi-value accent-amber">{{ "{:,}".format(stats.flagged_count) }}</div>
+        <div class="kpi-meta">High: {{ stats.high_risk_count }} · Medium: {{ stats.medium_risk_count }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Replay Throughput</div>
+        <div class="kpi-value accent-blue">{{ replay_state.actual_tps }} <span class="unit">tx/s</span></div>
+        <div class="kpi-meta">Target: {{ replay_state.target_tps }} tx/s</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Active Investigations</div>
+        <div class="kpi-value accent-red">{{ case_counts.open + case_counts.reviewing }}</div>
+        <div class="kpi-meta">Confirmed: {{ case_counts.confirmed_fraud }} · FP: {{ case_counts.false_positive }}</div>
+    </div>
+</section>
+
+<section class="grid-2">
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Risk Distribution</h2>
+            <span class="tag">{% if stats.total_analyzed > 0 %}Live Session{% else %}PaySim 5K Reference{% endif %}</span>
+        </div>
+        <div class="chart-wrap">
+            <canvas id="riskChart"></canvas>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Transaction Type Activity</h2>
+            <span class="tag">{% if stats.total_analyzed > 0 %}Live Session{% else %}PaySim 5K Reference{% endif %}</span>
+        </div>
+        <div class="chart-wrap">
+            <canvas id="typeChart"></canvas>
+        </div>
+    </div>
+</section>
+
+<section class="grid-2">
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Recent Flagged Alerts</h2>
+            <a href="{{ url_for('investigations') }}" class="link-inline">Alert queue →</a>
+        </div>
+        {% if stats.recent_alerts %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Type</th>
+                        <th>Amount</th>
+                        <th>Prob.</th>
+                        <th>Risk</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in stats.recent_alerts %}
+                    <tr>
+                        <td class="mono">{{ a.tx_id }}</td>
+                        <td><span class="type-pill">{{ a.type }}</span></td>
+                        <td class="mono">{{ "{:,.2f}".format(a.amount) }}</td>
+                        <td class="mono">{{ "%.1f%%"|format(a.fraud_probability_pct) }}</td>
+                        <td><span class="badge badge-{{ a.risk_class }}">{{ a.risk_level }}</span></td>
+                        <td><a href="{{ url_for('investigate_tx', tx_id=a.tx_id) }}" class="link-inline">Investigate</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <p>No flagged alerts yet. Start the simulated replay or score a transaction.</p>
+            <div class="btn-row">
+                <a href="{{ url_for('monitoring') }}" class="btn btn-primary btn-sm">Start Live Replay</a>
+                <a href="{{ url_for('predict') }}" class="btn btn-secondary btn-sm">Score Demo Transaction</a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Selected Model Snapshot</h2>
+            <a href="{{ url_for('models_page') }}" class="link-inline">Model Intelligence →</a>
+        </div>
+        {% if selected_metrics %}
+        <div class="mini-metrics">
+            <div><span>Model</span><strong>{{ selected_name }}</strong></div>
+            <div><span>PR-AUC (Test)</span><strong>{{ "%.4f"|format(selected_metrics.pr_auc) }}</strong></div>
+            <div><span>ROC-AUC (Test)</span><strong>{{ "%.4f"|format(selected_metrics.roc_auc) }}</strong></div>
+            <div><span>Precision</span><strong>{{ "%.2f%%"|format(selected_metrics.precision * 100) }}</strong></div>
+            <div><span>Recall</span><strong>{{ "%.2f%%"|format(selected_metrics.recall * 100) }}</strong></div>
+            <div><span>FPR</span><strong>{{ "%.2f%%"|format(selected_metrics.fpr * 100) }}</strong></div>
+        </div>
+        <p class="helper-note">
+            <strong>Important:</strong> PaySim is simulated mobile-money data (5,000-row sample, 5% enriched fraud share). Do not interpret model probabilities as live bank fraud rates.
+        </p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const hasLive = {{ 'true' if stats.total_analyzed > 0 else 'false' }};
+    const riskData = hasLive
+        ? [{{ stats.low_risk_count }}, {{ stats.medium_risk_count }}, {{ stats.high_risk_count }}]
+        : [{{ report.get('dataset', {}).get('legitimate_rows', 4750) }}, 0, {{ report.get('dataset', {}).get('fraud_rows', 250) }}];
+
+    const riskCtx = document.getElementById("riskChart");
+    if (riskCtx && window.Chart) {
+        new Chart(riskCtx, {
+            type: "doughnut",
+            data: {
+                labels: ["Low Risk / Legitimate", "Medium Risk / Review", "High Risk / Fraud"],
+                datasets: [{ data: riskData, backgroundColor: ["#10b981", "#f59e0b", "#ef4444"], borderWidth: 0 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, cutout: "66%",
+                plugins: { legend: { position: "bottom", labels: { color: "#cbd5e1", boxWidth: 12 } } }
+            }
+        });
+    }
+
+    const typeCtx = document.getElementById("typeChart");
+    if (typeCtx && window.Chart) {
+        const types = ["CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"];
+        {% if stats.total_analyzed > 0 %}
+        const totals = types.map(t => ({{ stats.live_type_counts | tojson }})[t] || 0);
+        const flagged = types.map(t => ({{ stats.live_type_flagged | tojson }})[t] || 0);
+        {% else %}
+        const ds = {{ stats.dataset_types | tojson }};
+        const totals = types.map(t => (ds[t] ? ds[t].total : 0));
+        const flagged = types.map(t => (ds[t] ? ds[t].fraud : 0));
+        {% endif %}
+        new Chart(typeCtx, {
+            type: "bar",
+            data: {
+                labels: types,
+                datasets: [
+                    { label: "Total", data: totals, backgroundColor: "#38bdf8", borderRadius: 6 },
+                    { label: hasLive ? "Flagged" : "Fraud", data: flagged, backgroundColor: "#ef4444", borderRadius: 6 }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: {
+                    x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
+                    y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.12)" } }
+                },
+                plugins: { legend: { position: "bottom", labels: { color: "#cbd5e1", boxWidth: 12 } } }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
