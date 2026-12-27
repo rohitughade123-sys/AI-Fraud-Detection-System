@@ -1,13 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Batch CSV Analysis — FraudGuard AI{% endblock %}
-{% block page_title %}Batch CSV Fraud Analysis{% endblock %}
-{% block page_subtitle %}Upload a PaySim-compatible CSV (max 5 MB / {{ "{:,}".format(max_rows) }} rows) for bulk scoring and sanitized report export{% endblock %}
+{% block title %}Dataset Lab — FraudGuard AI{% endblock %}
+{% block page_title %}Dataset Lab{% endblock %}
+{% block page_subtitle %}Chunk-based streaming CSV batch scoring (strict limit: {{ "{:,}".format(max_rows) }} rows) and single transaction check{% endblock %}
 
 {% block content %}
+<div class="btn-row" style="margin-bottom:18px;">
+    <a href="{{ url_for('batch') }}" class="btn btn-primary btn-sm">▤ Batch CSV Analyzer</a>
+    <a href="{{ url_for('predict') }}" class="btn btn-secondary btn-sm">⌖ Single Transaction Check</a>
+</div>
+
 <section class="panel">
     <div class="panel-header">
-        <h2>Upload CSV File</h2>
-        <span class="tag">Max {{ "{:,}".format(max_rows) }} rows</span>
+        <h2>Streamed CSV Batch Scoring</h2>
+        <span class="tag">Max {{ "{:,}".format(max_rows) }} rows · Chunk size {{ "{:,}".format(chunk_size) }}</span>
     </div>
 
     {% if error %}
@@ -17,11 +22,12 @@
     <form action="{{ url_for('batch') }}" method="POST" enctype="multipart/form-data" class="upload-form">
         <div class="dropzone">
             <input type="file" name="file" id="csvFile" accept=".csv" required>
-            <p class="drop-title">Select a UTF-8 <code>.csv</code> file</p>
+            <p class="drop-title">Select a UTF-8 PaySim-compatible <code>.csv</code> file</p>
             <p class="drop-sub">Required columns: <code>{{ required_columns | join(', ') }}</code></p>
-            <p class="drop-sub">Optional column: <code>isFraud</code> (0/1) for live Precision / Recall / F1 evaluation</p>
+            <p class="drop-sub">Optional column: <code>isFraud</code> (0/1) — isolated from inference and used only for post-prediction evaluation.</p>
+            <p class="drop-sub">Uploaded files are streamed to disk and scored in {{ "{:,}".format(chunk_size) }}-row chunks with formula-injection-safe export.</p>
         </div>
-        <button type="submit" class="btn btn-primary btn-lg">Upload &amp; Score Batch</button>
+        <button type="submit" class="btn btn-primary btn-lg">Upload &amp; Score CSV Batch</button>
     </form>
 </section>
 
@@ -30,7 +36,7 @@
     <div class="kpi-card">
         <div class="kpi-label">Rows Scored</div>
         <div class="kpi-value">{{ "{:,}".format(summary.total_rows) }}</div>
-        <div class="kpi-meta">{{ summary.filename }}</div>
+        <div class="kpi-meta">{{ summary.chunks_processed }} chunk(s) · {{ summary.filename }}</div>
     </div>
     <div class="kpi-card">
         <div class="kpi-label">High Risk</div>
@@ -45,7 +51,7 @@
     <div class="kpi-card">
         <div class="kpi-label">Avg. Fraud Prob.</div>
         <div class="kpi-value accent-blue">{{ summary.avg_probability }}%</div>
-        <div class="kpi-meta">Mean calibrated score</div>
+        <div class="kpi-meta">Mean model output</div>
     </div>
 </section>
 
@@ -53,6 +59,7 @@
 <section class="panel">
     <div class="panel-header">
         <h2>Batch Ground-Truth Evaluation (<code>isFraud</code> detected)</h2>
+        <span class="tag">Labelled Evaluation</span>
     </div>
     <div class="mini-metrics">
         <div><span>Actual Fraud</span><strong>{{ summary.eval_summary.actual_fraud }}</strong></div>
@@ -66,9 +73,9 @@
 
 <section class="panel">
     <div class="panel-header">
-        <h2>Top Flagged / Highest-Risk Transactions (showing up to 100)</h2>
+        <h2>Top Flagged / Highest-Risk Preview (up to 100 rows)</h2>
         {% if batch_id %}
-        <a href="{{ url_for('download_batch', batch_id=batch_id) }}" class="btn btn-primary btn-sm">Download Full CSV Report</a>
+        <a href="{{ url_for('download_batch', batch_id=batch_id) }}" class="btn btn-primary btn-sm">Download Sanitized CSV Report</a>
         {% endif %}
     </div>
     <div class="table-wrap">
@@ -98,9 +105,7 @@
                     <td class="mono">{{ "%.1f"|format(r.anomaly_percentile) }}th</td>
                     <td><span class="badge badge-{{ rc }}">{{ r.risk_level }}</span></td>
                     <td><strong>{{ r.prediction_label }}</strong></td>
-                    {% if summary.eval_summary %}
-                    <td class="mono">{{ r.actual_isFraud }}</td>
-                    {% endif %}
+                    {% if summary.eval_summary %}<td class="mono">{{ r.actual_isFraud }}</td>{% endif %}
                 </tr>
                 {% endfor %}
             </tbody>

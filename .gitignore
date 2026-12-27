@@ -9,6 +9,9 @@ venv/
 
 # Raw & sampled datasets (keep out of Git; reproduce via prepare_paysim_sample.py)
 data/*.csv
+data/*.db
+data/*.db-wal
+data/*.db-shm
 PS_2017*.csv
 *.zip
 uploads/

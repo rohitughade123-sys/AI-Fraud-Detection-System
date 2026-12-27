@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Fraud Investigations — FraudGuard AI{% endblock %}
+{% block page_title %}Fraud Investigations &amp; Alert Queue{% endblock %}
+{% block page_subtitle %}Triage flagged alerts, inspect SHAP explanations, and manage persistent SQLite investigation cases{% endblock %}
+
+{% block content %}
+<section class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Total Cases</div>
+        <div class="kpi-value">{{ case_counts.total }}</div>
+        <div class="kpi-meta">Persisted in SQLite</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Open / Reviewing</div>
+        <div class="kpi-value accent-amber">{{ case_counts.open + case_counts.reviewing }}</div>
+        <div class="kpi-meta">Open: {{ case_counts.open }} · Reviewing: {{ case_counts.reviewing }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Confirmed Fraud</div>
+        <div class="kpi-value accent-red">{{ case_counts.confirmed_fraud }}</div>
+        <div class="kpi-meta">Analyst disposition</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">False Positives</div>
+        <div class="kpi-value accent-green">{{ case_counts.false_positive }}</div>
+        <div class="kpi-meta">Cleared after review</div>
+    </div>
+</section>
+
+<section class="panel">
+    <form method="GET" action="{{ url_for('investigations') }}" class="filter-bar">
+        <input type="text" name="q" placeholder="Search case ID, tx ID, type, note..." value="{{ filters.q }}">
+        <select name="risk">
+            <option value="">All Risk Tiers</option>
+            <option value="high" {% if filters.risk == 'high' %}selected{% endif %}>High Risk</option>
+            <option value="medium" {% if filters.risk == 'medium' %}selected{% endif %}>Medium Risk</option>
+            <option value="low" {% if filters.risk == 'low' %}selected{% endif %}>Low Risk</option>
+        </select>
+        <select name="type">
+            <option value="">All Types</option>
+            {% for t in tx_types %}
+            <option value="{{ t }}" {% if filters.type == t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+        </select>
+        <select name="status">
+            <option value="">All Case Statuses</option>
+            {% for s in statuses %}
+            <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ status_labels[s] }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        <a href="{{ url_for('investigations') }}" class="btn btn-secondary btn-sm">Reset</a>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Investigation Cases (SQLite)</h2>
+        <span class="tag">{{ cases | length }} shown</span>
+    </div>
+    {% if cases %}
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Case ID</th>
+                    <th>Transaction</th>
+                    <th>Type</th>
+                    <th>Amount</th>
+                    <th>Prob.</th>
+                    <th>Risk</th>
+                    <th>Status</th>
+                    <th>Updated</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in cases %}
+                <tr>
+                    <td class="mono"><strong>{{ c.id }}</strong></td>
+                    <td class="mono">{{ c.tx_id }}</td>
+                    <td><span class="type-pill">{{ c.tx_type }}</span></td>
+                    <td class="mono">{{ "{:,.2f}".format(c.amount) }}</td>
+                    <td class="mono">{{ "%.2f%%"|format(c.fraud_probability_pct) }}</td>
+                    <td><span class="badge badge-{{ c.risk_class }}">{{ c.risk_level }}</span></td>
+                    <td><span class="status-pill status-{{ c.status }}">{{ c.status_label }}</span></td>
+                    <td class="small-text mono">{{ c.updated_at }}</td>
+                    <td><a href="{{ url_for('case_detail', case_id=c.id) }}" class="link-inline">Open →</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>No investigation cases created yet. Select any alert below to inspect it and open a case.</p>
+    </div>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Fraud Alert Queue (Flagged High &amp; Medium Risk)</h2>
+        <span class="tag">{{ alerts | length }} alerts</span>
+    </div>
+    {% if alerts %}
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Tx ID</th>
+                    <th>Source</th>
+                    <th>Step</th>
+                    <th>Type</th>
+                    <th>Amount</th>
+                    <th>Fraud Prob.</th>
+                    <th>Risk Tier</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in alerts %}
+                <tr>
+                    <td class="mono">{{ a.tx_id }}</td>
+                    <td>{{ a.source }}</td>
+                    <td class="mono">{{ a.step }}</td>
+                    <td><span class="type-pill">{{ a.type }}</span></td>
+                    <td class="mono">{{ "{:,.2f}".format(a.amount) }}</td>
+                    <td class="mono">{{ "%.2f%%"|format(a.fraud_probability_pct) }}</td>
+                    <td><span class="badge badge-{{ a.risk_class }}">{{ a.risk_level }}</span></td>
+                    <td><a href="{{ url_for('investigate_tx', tx_id=a.tx_id) }}" class="btn btn-secondary btn-sm">Investigate</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>No flagged alerts in queue yet. Run the Live Replay or upload a CSV in Dataset Lab.</p>
+        <div class="btn-row">
+            <a href="{{ url_for('monitoring') }}" class="btn btn-primary btn-sm">Open Live Monitoring</a>
+            <a href="{{ url_for('batch') }}" class="btn btn-secondary btn-sm">Open Dataset Lab</a>
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

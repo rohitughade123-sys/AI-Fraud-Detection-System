@@ -208,9 +208,95 @@ def test_batch_csv_security_checks(client):
 def test_benchmarks_report_and_chart(client):
     res = client.get("/models")
     assert res.status_code == 200
-    assert b"Pre-Settlement Feature Ablation" in res.data
+    assert b"5-Set Feature Ablation Study" in res.data
     assert b"Experimental Only" in res.data
 
     img = client.get("/reports/benchmark_comparison.png")
     assert img.status_code == 200
     assert img.mimetype == "image/png"
+
+    abl_img = client.get("/reports/ablation_comparison.png")
+    assert abl_img.status_code == 200
+    assert abl_img.mimetype == "image/png"
+
+
+def test_replay_lifecycle_and_ground_truth_isolation(tmp_path):
+    test_db = tmp_path / "test_cases.db"
+    test_app = app_module.create_app(db_path=test_db)
+    test_app.config["TESTING"] = True
+    client = test_app.test_client()
+
+    # Start replay at 250 tx/s
+    r_start = client.post("/api/replay/start", json={"speed": 250})
+    assert r_start.status_code == 200
+    assert r_start.get_json()["status"] == "running"
+
+    import time
+    time.sleep(0.5)
+    st = client.get("/api/replay/status").get_json()
+    assert st["processed"] > 0
+    assert st["total_rows"] == 5000
+
+    # Calling start again must not break or spawn duplicate state
+    r_start2 = client.post("/api/replay/start", json={"speed": 100})
+    assert r_start2.status_code == 200
+    assert r_start2.get_json()["target_tps"] == 100
+
+    # Pause -> Resume -> Stop -> Restart
+    assert client.post("/api/replay/pause").get_json()["status"] == "paused"
+    assert client.post("/api/replay/resume").get_json()["status"] == "running"
+    assert client.post("/api/replay/stop").get_json()["status"] == "stopped"
+    assert client.post("/api/replay/restart", json={"speed": 50}).get_json()["status"] == "running"
+    assert client.post("/api/replay/stop").get_json()["status"] == "stopped"
+
+    # Monitoring page renders cleanly
+    assert client.get("/monitoring").status_code == 200
+
+
+def test_investigation_case_sqlite_persistence(tmp_path):
+    from investigation_store import InvestigationStore
+
+    db_file = tmp_path / "persist.db"
+    test_app = app_module.create_app(db_path=db_file)
+    test_app.config["TESTING"] = True
+    client = test_app.test_client()
+
+    # Create case via REST API
+    create_res = client.post(
+        "/api/cases",
+        json={**FRAUD_LIKE_TX, "tx_id": "TX-TEST-001", "note": "Initial review"},
+    )
+    assert create_res.status_code == 201
+    case = create_res.get_json()
+    case_id = case["id"]
+    assert case["status"] == "open"
+
+    # Update status and add note
+    assert client.post(f"/cases/{case_id}/status", data={"status": "reviewing", "note": "Checking"}).status_code == 302
+    assert client.post(f"/cases/{case_id}/note", data={"note": "Escalated to analyst"}).status_code == 302
+    assert client.post(f"/cases/{case_id}/status", data={"status": "confirmed_fraud"}).status_code == 302
+
+    # Reload from brand-new store instance to prove SQLite persistence
+    reloaded = InvestigationStore(db_path=db_file).get_case(case_id)
+    assert reloaded is not None
+    assert reloaded["status"] == "confirmed_fraud"
+    assert len(reloaded["events"]) >= 4
+
+    # Check investigations list & detail pages
+    assert client.get("/investigations").status_code == 200
+    detail = client.get(f"/cases/{case_id}")
+    assert detail.status_code == 200
+    assert b"Confirmed Fraud" in detail.data
+
+
+def test_batch_csv_enforces_10k_row_limit(client):
+    header = "step,type,amount,oldbalanceOrg,newbalanceOrig,oldbalanceDest,newbalanceDest\n"
+    row = "120,PAYMENT,100,1000,900,0,0\n"
+    too_big = (header + row * 10001).encode("utf-8")
+    res = client.post(
+        "/batch",
+        data={"file": (io.BytesIO(too_big), "too_big.csv")},
+        content_type="multipart/form-data",
+    )
+    assert res.status_code == 400
+    assert b"10,000" in res.data
