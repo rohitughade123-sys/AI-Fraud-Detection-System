@@ -87,6 +87,34 @@ Stratified **70% train (3,500) / 15% val (750) / 15% test (750)** split with `se
 
 ---
 
+## Leakage Ablation & Experimental External Benchmark (`evaluate_benchmarks.py`)
+
+To demonstrate ML rigor beyond headline scores, two additional controlled benchmarks are evaluated on stratified **70/15/15 (`seed=42`)** splits:
+
+![Benchmark Comparison](reports/benchmark_comparison.png)
+
+### Benchmark B — PaySim 5K Pre-Settlement Ablation
+Drops post-settlement balances (`newbalanceOrig`, `newbalanceDest`) and all derived error/diff features (`orig_balance_diff`, `dest_balance_diff`, `orig_error`, `dest_error`, `orig_emptied`, `dest_is_zero_after`).
+
+| Model | 5-Fold CV PR-AUC | Precision | Recall | F1 | ROC-AUC | PR-AUC | FPR |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Logistic Regression | 0.6997 ± 0.0347 | 0.7083 | 0.4595 | 0.5574 | 0.9530 | 0.6451 | 0.0098 |
+| Random Forest | 0.9993 ± 0.0013 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 0.0000 |
+| XGBoost | 0.9979 ± 0.0025 | 0.9730 | 0.9730 | 0.9730 | 1.0000 | 0.9993 | 0.0014 |
+
+*Takeaway:* Removing post-settlement features drops Logistic Regression PR-AUC from **0.9730 → 0.6451** and XGBoost F1 from **1.0000 → 0.9730**, proving how strongly PaySim's balance mechanics drive performance. Tree models still score high because `amount_to_orig_balance` captures PaySim's simulated full-balance drain pattern.
+
+### Benchmark C — Third-Party 2,666-row CSV (Experimental Only)
+Source: `https://github.com/anuragaryanyt/upiFraudDetection` (raw CSV gitignored). **Caveats:** forensic audit indicates this is **not** genuine Indian UPI data — it contains 5-digit US ZIP codes (`1330`–`99783`), 49 encoded US states (`0`–`50`), 9 hardcoded sequential fake `upi_number` prefixes, missing days `5–12`, constant `trans_year=2022`, **no license**, and an inverted **59.19% fraud rate** (1,578 fraud / 1,088 legitimate). Dropped `Unnamed: 0`, `trans_year`, `upi_number`, and `zip`.
+
+| Model | 5-Fold CV PR-AUC | Precision | Recall | F1 | ROC-AUC | PR-AUC | FPR |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Logistic Regression | 0.9364 ± 0.0147 | 0.7214 | 0.9831 | 0.8321 | 0.9188 | 0.9480 | 0.5521 |
+| Random Forest | 0.9906 ± 0.0033 | 0.9786 | 0.9662 | 0.9724 | 0.9936 | 0.9959 | 0.0307 |
+| XGBoost | 0.9949 ± 0.0018 | 0.9474 | 0.9873 | 0.9669 | 0.9962 | 0.9976 | 0.0798 |
+
+---
+
 ## Setup & Usage
 
 ```bash

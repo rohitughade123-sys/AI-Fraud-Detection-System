@@ -104,6 +104,109 @@
         {% endfor %}
     </ul>
 </section>
+
+{% if benchmarks %}
+<section class="panel">
+    <div class="panel-header">
+        <h2>Leakage Ablation &amp; Experimental External Benchmark (B + C)</h2>
+        <span class="tag">Side-by-side rigor check</span>
+    </div>
+    <img src="{{ url_for('report_image', filename='benchmark_comparison.png') }}" alt="Benchmark comparison chart" class="report-img">
+</section>
+
+{% set bb = benchmarks.benchmark_b_paysim_ablated %}
+<section class="panel">
+    <div class="panel-header">
+        <h2>{{ bb.title }}</h2>
+        <span class="tag">No newbalance* fields</span>
+    </div>
+    <p class="helper-note">{{ bb.purpose }}</p>
+    <div class="table-wrap" style="margin-top:12px;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Model</th>
+                    <th>CV PR-AUC</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1</th>
+                    <th>ROC-AUC</th>
+                    <th>PR-AUC</th>
+                    <th>FPR</th>
+                    <th>Brier</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, data in bb.models.items() %}
+                {% set tm = data.test_metrics %}
+                <tr>
+                    <td><strong>{{ name }}</strong></td>
+                    <td class="mono">{{ "%.4f"|format(data.cv_pr_auc_mean) }} ± {{ "%.4f"|format(data.cv_pr_auc_std) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.precision) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.recall) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.f1) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.roc_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.pr_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.fpr) }}</td>
+                    <td class="mono">{{ "%.5f"|format(tm.brier_score) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="helper-note"><strong>Dropped:</strong> <code>{{ bb.features_dropped | join(', ') }}</code></p>
+</section>
+
+{% set bc = benchmarks.benchmark_c_third_party_upi %}
+<section class="panel">
+    <div class="panel-header">
+        <h2>{{ bc.title }}</h2>
+        <span class="badge badge-medium">Experimental Only</span>
+    </div>
+    <div class="alert alert-info-box" style="margin-bottom:14px;">
+        <strong>Provenance &amp; Quality Caveats ({{ bc.total_rows }} rows · {{ "%.2f%%"|format(bc.fraud_rate * 100) }} fraud · License: None)</strong>
+        <ul class="clean-list" style="margin-top:6px;">
+            {% for note in bc.caveats %}
+            <li>{{ note }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Model</th>
+                    <th>CV PR-AUC</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1</th>
+                    <th>ROC-AUC</th>
+                    <th>PR-AUC</th>
+                    <th>FPR</th>
+                    <th>Brier</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, data in bc.models.items() %}
+                {% set tm = data.test_metrics %}
+                <tr>
+                    <td><strong>{{ name }}</strong></td>
+                    <td class="mono">{{ "%.4f"|format(data.cv_pr_auc_mean) }} ± {{ "%.4f"|format(data.cv_pr_auc_std) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.precision) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.recall) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.f1) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.roc_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.pr_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.fpr) }}</td>
+                    <td class="mono">{{ "%.5f"|format(tm.brier_score) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="helper-note"><strong>Dropped:</strong> <code>{{ bc.features_dropped | join(', ') }}</code> · Source: <code>{{ bc.source_url }}</code></p>
+</section>
+{% endif %}
 {% else %}
 <section class="panel">
     <p class="muted">No evaluation metrics found. Run <code>python train_model.py</code> first.</p>

@@ -49,6 +49,7 @@ ALLOWED_REPORT_IMAGES = {
     "roc_pr_curves.png",
     "confusion_matrices.png",
     "feature_importance.png",
+    "benchmark_comparison.png",
 }
 
 DEMO_PRESETS: List[Dict[str, Any]] = [
@@ -102,6 +103,13 @@ def load_metrics_report() -> Dict[str, Any]:
     if not report_path.exists():
         return {}
     return json.loads(report_path.read_text(encoding="utf-8"))
+
+
+def load_benchmarks_report() -> Dict[str, Any]:
+    bench_path = REPORTS_DIR / "benchmarks.json"
+    if not bench_path.exists():
+        return {}
+    return json.loads(bench_path.read_text(encoding="utf-8"))
 
 
 def create_app(bundle_path: Path = DEFAULT_BUNDLE_PATH) -> Flask:
@@ -519,10 +527,12 @@ def create_app(bundle_path: Path = DEFAULT_BUNDLE_PATH) -> Flask:
     @app.route("/models")
     def models_page():
         report = load_metrics_report()
+        benchmarks = load_benchmarks_report()
         return render_template(
             "models.html",
             active_page="models",
             report=report,
+            benchmarks=benchmarks,
             images=sorted(ALLOWED_REPORT_IMAGES),
         )
 

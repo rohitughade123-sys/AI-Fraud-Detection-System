@@ -203,3 +203,14 @@ def test_batch_csv_security_checks(client):
     assert sanitize_csv_cell("=CMD|' /C calc'!A0").startswith("'=")
     assert sanitize_csv_cell("+123").startswith("'+")
     assert sanitize_csv_cell("PAYMENT") == "PAYMENT"
+
+
+def test_benchmarks_report_and_chart(client):
+    res = client.get("/models")
+    assert res.status_code == 200
+    assert b"Pre-Settlement Feature Ablation" in res.data
+    assert b"Experimental Only" in res.data
+
+    img = client.get("/reports/benchmark_comparison.png")
+    assert img.status_code == 200
+    assert img.mimetype == "image/png"
