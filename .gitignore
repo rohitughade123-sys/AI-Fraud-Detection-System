@@ -4,3 +4,12 @@ __pycache__/
 venv/
 .env
 .vscode/
+.pytest_cache/
+*.log
+
+# Raw & sampled datasets (keep out of Git; reproduce via prepare_paysim_sample.py)
+data/*.csv
+PS_2017*.csv
+*.zip
+uploads/
+tmp/

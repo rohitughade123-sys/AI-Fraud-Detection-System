@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Batch CSV Analysis — FraudGuard AI{% endblock %}
+{% block page_title %}Batch CSV Fraud Analysis{% endblock %}
+{% block page_subtitle %}Upload a PaySim-compatible CSV (max 5 MB / {{ "{:,}".format(max_rows) }} rows) for bulk scoring and sanitized report export{% endblock %}
+
+{% block content %}
+<section class="panel">
+    <div class="panel-header">
+        <h2>Upload CSV File</h2>
+        <span class="tag">Max {{ "{:,}".format(max_rows) }} rows</span>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <form action="{{ url_for('batch') }}" method="POST" enctype="multipart/form-data" class="upload-form">
+        <div class="dropzone">
+            <input type="file" name="file" id="csvFile" accept=".csv" required>
+            <p class="drop-title">Select a UTF-8 <code>.csv</code> file</p>
+            <p class="drop-sub">Required columns: <code>{{ required_columns | join(', ') }}</code></p>
+            <p class="drop-sub">Optional column: <code>isFraud</code> (0/1) for live Precision / Recall / F1 evaluation</p>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg">Upload &amp; Score Batch</button>
+    </form>
+</section>
+
+{% if summary %}
+<section class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Rows Scored</div>
+        <div class="kpi-value">{{ "{:,}".format(summary.total_rows) }}</div>
+        <div class="kpi-meta">{{ summary.filename }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">High Risk</div>
+        <div class="kpi-value accent-red">{{ summary.high_risk }}</div>
+        <div class="kpi-meta">Medium: {{ summary.medium_risk }} · Low: {{ summary.low_risk }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Flagged Rate</div>
+        <div class="kpi-value accent-amber">{{ summary.flagged_rate }}%</div>
+        <div class="kpi-meta">High + Medium combined</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Avg. Fraud Prob.</div>
+        <div class="kpi-value accent-blue">{{ summary.avg_probability }}%</div>
+        <div class="kpi-meta">Mean calibrated score</div>
+    </div>
+</section>
+
+{% if summary.eval_summary %}
+<section class="panel">
+    <div class="panel-header">
+        <h2>Batch Ground-Truth Evaluation (<code>isFraud</code> detected)</h2>
+    </div>
+    <div class="mini-metrics">
+        <div><span>Actual Fraud</span><strong>{{ summary.eval_summary.actual_fraud }}</strong></div>
+        <div><span>Predicted Fraud</span><strong>{{ summary.eval_summary.predicted_fraud }}</strong></div>
+        <div><span>Precision</span><strong>{{ "%.2f%%"|format(summary.eval_summary.precision * 100) }}</strong></div>
+        <div><span>Recall</span><strong>{{ "%.2f%%"|format(summary.eval_summary.recall * 100) }}</strong></div>
+        <div><span>F1 Score</span><strong>{{ "%.2f%%"|format(summary.eval_summary.f1 * 100) }}</strong></div>
+    </div>
+</section>
+{% endif %}
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Top Flagged / Highest-Risk Transactions (showing up to 100)</h2>
+        {% if batch_id %}
+        <a href="{{ url_for('download_batch', batch_id=batch_id) }}" class="btn btn-primary btn-sm">Download Full CSV Report</a>
+        {% endif %}
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Step</th>
+                    <th>Type</th>
+                    <th>Amount</th>
+                    <th>Sender Start → End</th>
+                    <th>Fraud Prob.</th>
+                    <th>Anomaly Pct.</th>
+                    <th>Risk Level</th>
+                    <th>Prediction</th>
+                    {% if summary.eval_summary %}<th>Actual</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rows %}
+                {% set rc = 'high' if r.risk_level == 'High Risk' else ('medium' if r.risk_level == 'Medium Risk' else 'low') %}
+                <tr>
+                    <td class="mono">{{ r.step }}</td>
+                    <td><span class="type-pill">{{ r.type }}</span></td>
+                    <td class="mono">{{ "{:,.2f}".format(r.amount) }}</td>
+                    <td class="mono">{{ "{:,.0f}".format(r.oldbalanceOrg) }} → {{ "{:,.0f}".format(r.newbalanceOrig) }}</td>
+                    <td class="mono">{{ "%.2f%%"|format(r.fraud_probability_pct) }}</td>
+                    <td class="mono">{{ "%.1f"|format(r.anomaly_percentile) }}th</td>
+                    <td><span class="badge badge-{{ rc }}">{{ r.risk_level }}</span></td>
+                    <td><strong>{{ r.prediction_label }}</strong></td>
+                    {% if summary.eval_summary %}
+                    <td class="mono">{{ r.actual_isFraud }}</td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

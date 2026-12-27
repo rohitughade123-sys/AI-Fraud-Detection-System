@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Model Metrics — FraudGuard AI{% endblock %}
+{% block page_title %}Model Performance &amp; Evaluation{% endblock %}
+{% block page_subtitle %}Reproducible held-out test set metrics on the 5,000-row stratified PaySim sample{% endblock %}
+
+{% block content %}
+{% if report %}
+<section class="panel alert-info-box">
+    <strong>Important Methodology &amp; Data Limitation Disclosure</strong>
+    <p>
+        PaySim is a <strong>simulated</strong> mobile-money dataset based on aggregated financial log patterns — not real individual bank transactions.
+        Tree-based models (Random Forest, XGBoost) achieve near-1.0 / 1.0 scores on PaySim largely due to well-documented simulator artifacts in
+        <code>oldbalanceOrg</code>/<code>newbalanceOrig</code> and <code>oldbalanceDest</code>/<code>newbalanceDest</code>.
+        In production banking systems, expect significantly lower AUC and PR-AUC, and validate strictly on temporally held-out real logs.
+    </p>
+    <p class="helper-note">
+        <strong>Selected Model:</strong> {{ report.selected_model }} (threshold = {{ report.selected_threshold }}) ·
+        <strong>Ensemble Decision:</strong> {{ report.ensemble_rationale }}
+    </p>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Supervised Model Comparison (Held-Out Test Set: {{ report.dataset.split_sizes.test }} rows)</h2>
+        <span class="tag">Bundle: {{ report.bundle_size_kb }} KB</span>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Model</th>
+                    <th>CV PR-AUC</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1</th>
+                    <th>ROC-AUC</th>
+                    <th>PR-AUC</th>
+                    <th>FPR</th>
+                    <th>Brier</th>
+                    <th>Calibrated</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, data in report.models.items() %}
+                {% set tm = data.test_metrics %}
+                <tr class="{% if name == report.selected_model %}row-highlight{% endif %}">
+                    <td><strong>{{ name }}</strong> {% if name == report.selected_model %}<span class="badge badge-low">Selected</span>{% endif %}</td>
+                    <td class="mono">{% if data.cv_pr_auc_mean is not none %}{{ "%.4f"|format(data.cv_pr_auc_mean) }} ± {{ "%.4f"|format(data.cv_pr_auc_std) }}{% else %}—{% endif %}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.precision) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.recall) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.f1) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.roc_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.pr_auc) }}</td>
+                    <td class="mono">{{ "%.4f"|format(tm.fpr) }}</td>
+                    <td class="mono">{{ "%.5f"|format(tm.brier_score) }}</td>
+                    <td>{{ "Yes" if data.calibrated else "No" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Isolation Forest (Unsupervised Anomaly Detection)</h2>
+        <span class="tag">Fit on legitimate train rows only</span>
+    </div>
+    {% set it = report.isolation_forest.test_metrics %}
+    <div class="mini-metrics">
+        <div><span>Val ROC-AUC</span><strong>{{ "%.4f"|format(report.isolation_forest.val_metrics.roc_auc) }}</strong></div>
+        <div><span>Val PR-AUC</span><strong>{{ "%.4f"|format(report.isolation_forest.val_metrics.pr_auc) }}</strong></div>
+        <div><span>Test ROC-AUC</span><strong>{{ "%.4f"|format(it.roc_auc) }}</strong></div>
+        <div><span>Test PR-AUC</span><strong>{{ "%.4f"|format(it.pr_auc) }}</strong></div>
+        <div><span>Test Recall (p95)</span><strong>{{ "%.4f"|format(it.recall) }}</strong></div>
+        <div><span>Test FPR (p95)</span><strong>{{ "%.4f"|format(it.fpr) }}</strong></div>
+    </div>
+</section>
+
+<section class="grid-2">
+    <div class="panel">
+        <div class="panel-header"><h2>Model Comparison</h2></div>
+        <img src="{{ url_for('report_image', filename='model_comparison.png') }}" alt="Model comparison chart" class="report-img">
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>ROC &amp; Precision-Recall Curves</h2></div>
+        <img src="{{ url_for('report_image', filename='roc_pr_curves.png') }}" alt="ROC and PR curves" class="report-img">
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>Confusion Matrices</h2></div>
+        <img src="{{ url_for('report_image', filename='confusion_matrices.png') }}" alt="Confusion matrices" class="report-img">
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>Feature Importances</h2></div>
+        <img src="{{ url_for('report_image', filename='feature_importance.png') }}" alt="Feature importances" class="report-img">
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header"><h2>Excluded Features (Leakage Prevention)</h2></div>
+    <ul class="clean-list">
+        {% for col, reason in report.dataset.excluded_features.items() %}
+        <li><code>{{ col }}</code> — {{ reason }}</li>
+        {% endfor %}
+    </ul>
+</section>
+{% else %}
+<section class="panel">
+    <p class="muted">No evaluation metrics found. Run <code>python train_model.py</code> first.</p>
+</section>
+{% endif %}
+{% endblock %}

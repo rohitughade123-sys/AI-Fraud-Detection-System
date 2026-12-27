@@ -1,80 +1,38 @@
 document.addEventListener("DOMContentLoaded", function () {
-
-    // =========================
-    // FRAUD RISK METER
-    // =========================
-
-    const riskFill = document.querySelector(".risk-fill");
-
-    if (riskFill) {
-
-        const score = parseFloat(
-            riskFill.getAttribute("data-score")
-        );
-
+    // Animate fraud probability meter
+    document.querySelectorAll(".meter-fill").forEach(function (el) {
+        const score = parseFloat(el.getAttribute("data-score"));
         if (!isNaN(score)) {
-
-            setTimeout(function () {
-
-                riskFill.style.width = score + "%";
-
-            }, 100);
-
+            requestAnimationFrame(function () {
+                el.style.width = Math.max(0, Math.min(100, score)) + "%";
+            });
         }
+    });
 
-    }
+    // Animate SHAP diverging bars
+    document.querySelectorAll(".shap-bar").forEach(function (el) {
+        const w = parseFloat(el.getAttribute("data-width"));
+        if (!isNaN(w)) {
+            requestAnimationFrame(function () {
+                el.style.width = Math.max(2, Math.min(100, w)) + "%";
+            });
+        }
+    });
 
-
-    // =========================
-    // FORM TIME UNIT HANDLING
-    // =========================
-
-    const timeUnit = document.getElementById("time_unit");
-    const timeValue = document.getElementById("time_value");
-
-    if (timeUnit && timeValue) {
-
-        timeUnit.addEventListener("change", function () {
-
-            const unit = timeUnit.value;
-
-            if (unit === "seconds") {
-
-                timeValue.placeholder =
-                    "Enter seconds";
-
+    // One-click demo preset autofill on /predict
+    document.querySelectorAll(".preset-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            try {
+                const data = JSON.parse(btn.getAttribute("data-preset"));
+                Object.keys(data).forEach(function (key) {
+                    const input = document.getElementById(key);
+                    if (input) {
+                        input.value = data[key];
+                    }
+                });
+            } catch (err) {
+                console.error("Failed to apply preset:", err);
             }
-
-            else if (unit === "minutes") {
-
-                timeValue.placeholder =
-                    "Enter minutes";
-
-            }
-
-            else if (unit === "hours") {
-
-                timeValue.placeholder =
-                    "Enter hours";
-
-            }
-
-            else if (unit === "days") {
-
-                timeValue.placeholder =
-                    "Enter days";
-
-            }
-
-            else if (unit === "months") {
-
-                timeValue.placeholder =
-                    "Enter months";
-
-            }
-
         });
-
-    }
-
+    });
 });

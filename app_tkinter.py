@@ -1,118 +1,117 @@
+"""
+Legacy Tkinter desktop interface updated to share the PaySim v2.0
+inference and validation pipeline (fraud_pipeline.py).
+"""
+
+from __future__ import annotations
+
 import tkinter as tk
-from tkinter import messagebox
-import numpy as np
-import pandas as pd
-import joblib
+from tkinter import messagebox, ttk
 
-# Load models
-rf = joblib.load("rf_model.pkl")
-gb = joblib.load("gb_model.pkl")
-xgb = joblib.load("xgb_model.pkl")
-scaler = joblib.load("scaler.pkl")
-iso = joblib.load("iso_model.pkl")
+from fraud_pipeline import (
+    VALID_TRANSACTION_TYPES,
+    FraudModelService,
+    ValidationError,
+)
 
-# Feature names
-columns = [
-    "Transaction_Amount","Location","Transaction_Type","Transaction_Frequency",
-    "Average_Transaction_Amount","Time_Since_Last_Transaction",
-    "Deviation_From_Avg","Hour","Day","Weekend","Amount_Ratio"
-]
 
-def predict():
+def main() -> None:
     try:
-        amount = float(entry_amount.get())
-        location = int(entry_location.get())
-        type_ = int(entry_type.get())
-        freq = int(entry_freq.get())
-        avg = float(entry_avg.get())
-        time_gap = float(entry_time.get())
-        hour = int(entry_hour.get())
-        day = int(entry_day.get())
-        weekend = int(entry_weekend.get())
+        service = FraudModelService.load()
+    except Exception as exc:
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showerror("Model Load Error", str(exc))
+        return
 
-        deviation = abs(amount - avg)
-        ratio = amount / (avg + 1)
+    root = tk.Tk()
+    root.title("AI Fraud Detection System (PaySim v2.0)")
+    root.geometry("460x580")
+    root.configure(bg="#0f172a")
 
-        sample = pd.DataFrame([[
-            amount, location, type_, freq, avg,
-            time_gap, deviation, hour, day, weekend, ratio
-        ]], columns=columns)
+    tk.Label(
+        root,
+        text="AI Fraud Detection System",
+        font=("Segoe UI", 15, "bold"),
+        bg="#0f172a",
+        fg="#38bdf8",
+    ).pack(pady=(16, 4))
 
-        sample_scaled = scaler.transform(sample)
-        anomaly = -iso.decision_function(sample_scaled)
+    tk.Label(
+        root,
+        text=f"Model: {service.model_name} (threshold={service.threshold:.2f})",
+        font=("Segoe UI", 9),
+        bg="#0f172a",
+        fg="#94a3b8",
+    ).pack(pady=(0, 12))
 
-        sample_final = np.column_stack((sample_scaled, anomaly))
+    form = tk.Frame(root, bg="#0f172a")
+    form.pack(padx=30, fill="x")
 
-        # Ensemble
-        rf_p = rf.predict_proba(sample_final)[0][1]
-        gb_p = gb.predict_proba(sample_final)[0][1]
-        xgb_p = xgb.predict_proba(sample_final)[0][1]
+    tk.Label(form, text="Transaction Type", bg="#0f172a", fg="#e2e8f0").pack(anchor="w")
+    type_var = tk.StringVar(value="TRANSFER")
+    type_box = ttk.Combobox(
+        form, textvariable=type_var, values=VALID_TRANSACTION_TYPES, state="readonly"
+    )
+    type_box.pack(fill="x", pady=(2, 10))
 
-        prob = (0.4*rf_p + 0.3*gb_p + 0.3*xgb_p)
+    field_specs = [
+        ("step", "Simulation Step (hour integer, e.g. 120)", "120"),
+        ("amount", "Transaction Amount", "95000"),
+        ("oldbalanceOrg", "Sender Start Balance", "110000"),
+        ("newbalanceOrig", "Sender End Balance", "15000"),
+        ("oldbalanceDest", "Receiver Start Balance", "0"),
+        ("newbalanceDest", "Receiver End Balance", "0"),
+    ]
+    entries = {}
+    for key, label, default in field_specs:
+        tk.Label(form, text=label, bg="#0f172a", fg="#e2e8f0").pack(anchor="w")
+        entry = tk.Entry(form, bg="#1e293b", fg="white", insertbackground="white")
+        entry.insert(0, default)
+        entry.pack(fill="x", pady=(2, 10), ipady=4)
+        entries[key] = entry
 
-        fraud_score = prob + anomaly[0]
+    def on_analyze() -> None:
+        payload = {"type": type_var.get()}
+        for k, entry in entries.items():
+            payload[k] = entry.get().strip()
+        try:
+            res = service.predict_one(payload, include_explanation=True)
+        except ValidationError as exc:
+            messagebox.showerror("Validation Error", str(exc))
+            return
+        except Exception as exc:
+            messagebox.showerror("Prediction Error", str(exc))
+            return
 
-        if ratio > 2: fraud_score += 0.3
-        if time_gap < 10: fraud_score += 0.15
-        if hour < 5: fraud_score += 0.2
-
-        fraud_score = min(fraud_score, 1)
-
-        if fraud_score > 0.85:
-            result = "⚠ FRAUD DETECTED"
-        elif fraud_score > 0.6:
-            result = "⚠ SUSPICIOUS"
-        else:
-            result = "✓ NORMAL"
-
-        bar = "█" * int(fraud_score * 20)
-
+        top_reasons = "\n".join(
+            f"  • {c['label']}: {c['contribution']:+.4f}"
+            for c in res.get("explanation", {}).get("contributions", [])[:5]
+        )
         messagebox.showinfo(
-            "FINAL FRAUD SYSTEM",
-            f"{result}\n\n"
-            f"Fraud Score: {fraud_score:.2f}\n"
-            f"{bar}\n\n"
-            f"Confidence: {prob:.2f}\n\n"
-            f"RF: {rf_p:.2f} | GB: {gb_p:.2f} | XGB: {xgb_p:.2f}"
+            "Fraud Analysis Result",
+            f"Prediction: {res['prediction_label']}\n"
+            f"Risk Level: {res['risk_level']}\n"
+            f"Fraud Probability: {res['fraud_probability_pct']:.2f}%\n"
+            f"Anomaly Percentile: {res['anomaly_percentile']:.1f}%\n\n"
+            f"Top SHAP Factors:\n{top_reasons or '  N/A'}\n\n"
+            f"Action: {res['recommendation']}",
         )
 
-    except:
-        messagebox.showerror("Error", "Invalid Input")
+    tk.Button(
+        root,
+        text="Analyze Transaction",
+        command=on_analyze,
+        bg="#0ea5e9",
+        fg="white",
+        activebackground="#0284c7",
+        font=("Segoe UI", 11, "bold"),
+        relief="flat",
+        cursor="hand2",
+    ).pack(pady=18, ipadx=20, ipady=8)
 
-# UI
-root = tk.Tk()
-root.title("FINAL FRAUD SYSTEM")
-root.geometry("450x650")
-root.configure(bg="#111")
+    root.mainloop()
 
-tk.Label(root, text="💳 FINAL FRAUD SYSTEM",
-         font=("Arial", 14, "bold"),
-         bg="#111", fg="white").pack(pady=10)
 
-labels = [
-    "Amount","Location","Type (0/1)","Frequency",
-    "Avg Amount","Time Gap","Hour","Day","Weekend"
-]
-
-entries = []
-
-for text in labels:
-    tk.Label(root, text=text, bg="#111", fg="white").pack()
-    entry = tk.Entry(root, bg="#333", fg="white", insertbackground="white")
-    entry.pack(pady=3)
-    entries.append(entry)
-
-(
-    entry_amount, entry_location, entry_type,
-    entry_freq, entry_avg, entry_time,
-    entry_hour, entry_day, entry_weekend
-) = entries
-
-tk.Button(root,
-          text="Analyze",
-          command=predict,
-          bg="#00c853",
-          fg="black",
-          font=("Arial", 12, "bold")).pack(pady=20)
-
-root.mainloop()
+if __name__ == "__main__":
+    main()

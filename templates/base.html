@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AI Fraud Detection System{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark">AF</div>
+            <div>
+                <div class="brand-name">FraudGuard AI</div>
+                <div class="brand-sub">PaySim v2.0 Pipeline</div>
+            </div>
+        </div>
+
+        <nav class="nav">
+            <a href="{{ url_for('dashboard') }}" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+                <span class="nav-icon">◈</span> Dashboard
+            </a>
+            <a href="{{ url_for('predict') }}" class="nav-link {% if active_page == 'predict' %}active{% endif %}">
+                <span class="nav-icon">⌖</span> Check Transaction
+            </a>
+            <a href="{{ url_for('batch') }}" class="nav-link {% if active_page == 'batch' %}active{% endif %}">
+                <span class="nav-icon">▤</span> Batch CSV
+            </a>
+            <a href="{{ url_for('models_page') }}" class="nav-link {% if active_page == 'models' %}active{% endif %}">
+                <span class="nav-icon">◩</span> Model Metrics
+            </a>
+            <a href="{{ url_for('history_page') }}" class="nav-link {% if active_page == 'history' %}active{% endif %}">
+                <span class="nav-icon">◷</span> History
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="disclosure-pill">
+                <strong>Data Disclosure</strong>
+                <p>Trained on a reproducible 5,000-row stratified sample of PaySim (simulated mobile-money data, not real individual bank logs).</p>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <h1 class="page-title">{% block page_title %}Fraud Detection Dashboard{% endblock %}</h1>
+                <p class="page-subtitle">{% block page_subtitle %}Real-time scoring, anomaly detection, and SHAP explainability{% endblock %}</p>
+            </div>
+            <div class="topbar-actions">
+                <a href="{{ url_for('predict') }}" class="btn btn-primary btn-sm">+ Analyze Transaction</a>
+            </div>
+        </header>
+
+        {% block content %}{% endblock %}
+    </main>
+</div>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+{% block scripts_extra %}{% endblock %}
+</body>
+</html>

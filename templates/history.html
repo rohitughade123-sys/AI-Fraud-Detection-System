@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Transaction History — FraudGuard AI{% endblock %}
+{% block page_title %}Transaction History{% endblock %}
+{% block page_subtitle %}Filter analyzed transactions from the current session (showing {{ rows | length }} of {{ total_unfiltered }}){% endblock %}
+
+{% block content %}
+<section class="panel">
+    <form method="GET" action="{{ url_for('history_page') }}" class="filter-bar">
+        <input type="text" name="q" placeholder="Search ID, type, source, prediction..." value="{{ filters.q }}">
+        <select name="risk">
+            <option value="">All Risk Levels</option>
+            <option value="high" {% if filters.risk == 'high' %}selected{% endif %}>High Risk</option>
+            <option value="medium" {% if filters.risk == 'medium' %}selected{% endif %}>Medium Risk</option>
+            <option value="low" {% if filters.risk == 'low' %}selected{% endif %}>Low Risk</option>
+        </select>
+        <select name="type">
+            <option value="">All Types</option>
+            {% for t in tx_types %}
+            <option value="{{ t }}" {% if filters.type == t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
+        <a href="{{ url_for('history_page') }}" class="btn btn-secondary btn-sm">Reset</a>
+    </form>
+</section>
+
+<section class="panel">
+    {% if rows %}
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Timestamp</th>
+                    <th>Source</th>
+                    <th>Type</th>
+                    <th>Step</th>
+                    <th>Amount</th>
+                    <th>Fraud Prob.</th>
+                    <th>Anomaly</th>
+                    <th>Risk</th>
+                    <th>Prediction</th>
+                    <th>Actual</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td class="mono">{{ row.id }}</td>
+                    <td class="mono small-text">{{ row.timestamp }}</td>
+                    <td>{{ row.source }}</td>
+                    <td><span class="type-pill">{{ row.type }}</span></td>
+                    <td class="mono">{{ row.step }}</td>
+                    <td class="mono">{{ "{:,.2f}".format(row.amount) }}</td>
+                    <td class="mono">{{ "%.2f%%"|format(row.fraud_probability_pct) }}</td>
+                    <td class="mono">{{ "%.1f"|format(row.anomaly_percentile) }}th</td>
+                    <td><span class="badge badge-{{ row.risk_class }}">{{ row.risk_level }}</span></td>
+                    <td><strong>{{ row.prediction_label }}</strong></td>
+                    <td class="mono">{% if row.actual_label is not none %}{{ row.actual_label }}{% else %}—{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>No transactions match the current filters.</p>
+        <a href="{{ url_for('predict') }}" class="btn btn-primary btn-sm">Score a Transaction</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

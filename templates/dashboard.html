@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — FraudGuard AI{% endblock %}
+{% block page_title %}Fraud Operations Dashboard{% endblock %}
+{% block page_subtitle %}Session telemetry, risk distribution, and PaySim 5K model overview{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<section class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Transactions Analyzed</div>
+        <div class="kpi-value">{{ stats.total_analyzed }}</div>
+        <div class="kpi-meta">Current server session</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Flagged Suspicious</div>
+        <div class="kpi-value accent-amber">{{ stats.flagged_count }}</div>
+        <div class="kpi-meta">High: {{ stats.high_risk_count }} · Medium: {{ stats.medium_risk_count }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Fraud Detection Rate</div>
+        <div class="kpi-value accent-red">{{ stats.detection_rate }}%</div>
+        <div class="kpi-meta">High-risk share of analyzed</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Selected Model PR-AUC</div>
+        <div class="kpi-value accent-green">
+            {% if selected_metrics %}{{ "%.4f"|format(selected_metrics.pr_auc) }}{% else %}N/A{% endif %}
+        </div>
+        <div class="kpi-meta">{{ selected_name }} (test set)</div>
+    </div>
+</section>
+
+<section class="grid-2">
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Risk Distribution</h2>
+            <span class="tag">{% if stats.total_analyzed > 0 %}Live Session{% else %}PaySim 5K Sample{% endif %}</span>
+        </div>
+        <div class="chart-wrap">
+            <canvas id="riskChart"></canvas>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Transaction Type Analysis</h2>
+            <span class="tag">{% if stats.total_analyzed > 0 %}Live Session{% else %}PaySim 5K Sample{% endif %}</span>
+        </div>
+        <div class="chart-wrap">
+            <canvas id="typeChart"></canvas>
+        </div>
+    </div>
+</section>
+
+<section class="grid-2">
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Model Performance Snapshot</h2>
+            <a href="{{ url_for('models_page') }}" class="link-inline">Full report →</a>
+        </div>
+        {% if selected_metrics %}
+        <div class="mini-metrics">
+            <div><span>Precision</span><strong>{{ "%.2f%%"|format(selected_metrics.precision * 100) }}</strong></div>
+            <div><span>Recall</span><strong>{{ "%.2f%%"|format(selected_metrics.recall * 100) }}</strong></div>
+            <div><span>F1 Score</span><strong>{{ "%.2f%%"|format(selected_metrics.f1 * 100) }}</strong></div>
+            <div><span>ROC-AUC</span><strong>{{ "%.4f"|format(selected_metrics.roc_auc) }}</strong></div>
+            <div><span>FPR</span><strong>{{ "%.2f%%"|format(selected_metrics.fpr * 100) }}</strong></div>
+            <div><span>Brier Score</span><strong>{{ "%.5f"|format(selected_metrics.brier_score) }}</strong></div>
+        </div>
+        <p class="helper-note">
+            Note: Perfect/near-perfect scores on PaySim reflect known simulator balance-error patterns. See <a href="{{ url_for('models_page') }}" class="link-inline">Model Metrics</a> for limitations.
+        </p>
+        {% else %}
+        <p class="muted">No evaluation report found. Run <code>train_model.py</code> to generate metrics.</p>
+        {% endif %}
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Quick Actions</h2>
+        </div>
+        <div class="action-list">
+            <a href="{{ url_for('predict') }}" class="action-item">
+                <div>
+                    <strong>Single Transaction Check</strong>
+                    <p>Score a PaySim transaction with SHAP feature explanations</p>
+                </div>
+                <span>→</span>
+            </a>
+            <a href="{{ url_for('batch') }}" class="action-item">
+                <div>
+                    <strong>Batch CSV Analysis</strong>
+                    <p>Upload up to 10,000 rows, inspect flagged cases, download report</p>
+                </div>
+                <span>→</span>
+            </a>
+            <a href="{{ url_for('models_page') }}" class="action-item">
+                <div>
+                    <strong>Model Evaluation &amp; Curves</strong>
+                    <p>ROC, PR curves, confusion matrices, calibration &amp; disclosures</p>
+                </div>
+                <span>→</span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Recent Analyzed Transactions</h2>
+        <a href="{{ url_for('history_page') }}" class="link-inline">View all →</a>
+    </div>
+    {% if stats.recent_history %}
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Source</th>
+                    <th>Type</th>
+                    <th>Step</th>
+                    <th>Amount</th>
+                    <th>Fraud Prob.</th>
+                    <th>Risk</th>
+                    <th>Prediction</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in stats.recent_history %}
+                <tr>
+                    <td class="mono">{{ row.id }}</td>
+                    <td>{{ row.source }}</td>
+                    <td><span class="type-pill">{{ row.type }}</span></td>
+                    <td class="mono">{{ row.step }}</td>
+                    <td class="mono">{{ "{:,.2f}".format(row.amount) }}</td>
+                    <td class="mono">{{ "%.2f%%"|format(row.fraud_probability_pct) }}</td>
+                    <td><span class="badge badge-{{ row.risk_class }}">{{ row.risk_level }}</span></td>
+                    <td><strong>{{ row.prediction_label }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>No live predictions recorded in this session yet.</p>
+        <a href="{{ url_for('predict') }}" class="btn btn-primary btn-sm">Run a Demo Transaction</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const hasLive = {{ 'true' if stats.total_analyzed > 0 else 'false' }};
+    const riskData = hasLive
+        ? [{{ stats.low_risk_count }}, {{ stats.medium_risk_count }}, {{ stats.high_risk_count }}]
+        : [{{ report.get('dataset', {}).get('legitimate_rows', 4750) }}, 0, {{ report.get('dataset', {}).get('fraud_rows', 250) }}];
+
+    const riskCtx = document.getElementById("riskChart");
+    if (riskCtx && window.Chart) {
+        new Chart(riskCtx, {
+            type: "doughnut",
+            data: {
+                labels: ["Low Risk / Legitimate", "Medium Risk / Review", "High Risk / Fraud"],
+                datasets: [{
+                    data: riskData,
+                    backgroundColor: ["#10b981", "#f59e0b", "#ef4444"],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: "bottom", labels: { color: "#cbd5e1", boxWidth: 12 } }
+                },
+                cutout: "66%"
+            }
+        });
+    }
+
+    const typeCtx = document.getElementById("typeChart");
+    if (typeCtx && window.Chart) {
+        const types = ["CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"];
+        {% if stats.total_analyzed > 0 %}
+        const totals = types.map(t => ({{ stats.live_type_counts | tojson }})[t] || 0);
+        const flagged = types.map(t => ({{ stats.live_type_flagged | tojson }})[t] || 0);
+        {% else %}
+        const ds = {{ stats.dataset_types | tojson }};
+        const totals = types.map(t => (ds[t] ? ds[t].total : 0));
+        const flagged = types.map(t => (ds[t] ? ds[t].fraud : 0));
+        {% endif %}
+        new Chart(typeCtx, {
+            type: "bar",
+            data: {
+                labels: types,
+                datasets: [
+                    { label: "Total", data: totals, backgroundColor: "#38bdf8", borderRadius: 6 },
+                    { label: hasLive ? "Flagged" : "Fraud", data: flagged, backgroundColor: "#ef4444", borderRadius: 6 }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
+                    y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.12)" } }
+                },
+                plugins: {
+                    legend: { position: "bottom", labels: { color: "#cbd5e1", boxWidth: 12 } }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
